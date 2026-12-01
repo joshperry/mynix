@@ -698,58 +698,6 @@
         ];
       };
 
-      seed-dfw-1 = nixosSystem {
-        name = "seed-dfw-1";
-        system = "x86_64-linux";
-        users = {
-          josh = import ./users/josh/server.nix;
-        };
-        sysmodules = [
-          inputs.disko.nixosModules.disko
-          inputs.impermanence.nixosModules.impermanence
-          inputs.seed.nixosModules.default
-          inputs.seed.nixosModules.persistence
-          inputs.seed.nixosModules.controller
-          {
-            seed.controller.controllerImage = "${inputs.seed.packages.x86_64-linux.controllerImage}";
-            seed.controller.hostAgentImage = "${inputs.seed.packages.x86_64-linux.hostAgentImage}";
-            seed.controller.poolManager = {
-              enable = true;
-              poolSize = 4;
-              image = "${inputs.seed.packages.x86_64-linux.poolManagerImage}";
-            };
-          }
-        ];
-      };
-
-      seed-dfw-2 = nixosSystem {
-        name = "seed-dfw-2";
-        system = "x86_64-linux";
-        users = {
-          josh = import ./users/josh/server.nix;
-        };
-        sysmodules = [
-          inputs.disko.nixosModules.disko
-          inputs.impermanence.nixosModules.impermanence
-          inputs.seed.nixosModules.default
-          inputs.seed.nixosModules.persistence
-        ];
-      };
-
-      seed-dfw-3 = nixosSystem {
-        name = "seed-dfw-3";
-        system = "x86_64-linux";
-        users = {
-          josh = import ./users/josh/server.nix;
-        };
-        sysmodules = [
-          inputs.disko.nixosModules.disko
-          inputs.impermanence.nixosModules.impermanence
-          inputs.seed.nixosModules.default
-          inputs.seed.nixosModules.persistence
-        ];
-      };
-
       cloudtest = nixosSystem {
         name = "cloudtest";
         system = "x86_64-linux";
