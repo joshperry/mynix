@@ -976,6 +976,12 @@ in {
     };
   };
 
+  # Don't suspend on a closed lid while on AC. signi runs lid-closed and
+  # docked; logind only ignores the lid while it sees an external display,
+  # so when X went away mid-switch (2026-11-30) it suspended, s2idle never
+  # finished, and the machine needed a hard reset. Battery still suspends.
+  services.logind.settings.Login.HandleLidSwitchExternalPower = "ignore";
+
   ###
   # X11 windowing system.
   services.xserver = {
