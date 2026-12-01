@@ -72,12 +72,16 @@
         # EXPRESSION (same 2.0.1 source, just carrying the compat patch) into
         # our 26.05 python sets — nothing in it is 3.14-specific but the patch
         # filename. Drop this once 26.05 carries the fix.
+        # Unstable's 2.0.3 test_idle times out intermittently (failed two
+        # signi builds on 2026-11-30, passed on rebuild), so skip it.
         (final: prev: {
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (pyfinal: pyprev: {
-              aioimaplib = pyfinal.callPackage
+              aioimaplib = (pyfinal.callPackage
                 "${inputs.nixpkgs-unstable}/pkgs/development/python-modules/aioimaplib"
-                { };
+                { }).overridePythonAttrs (old: {
+                  disabledTests = (old.disabledTests or [ ]) ++ [ "test_idle" ];
+                });
             })
           ];
         })

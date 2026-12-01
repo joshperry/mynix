@@ -288,11 +288,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1792502884,
-        "narHash": "sha256-IoNisKcGbUjdd45qCqywGMCYmZ5EnkxezvLII0FWwNA=",
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "02c087f3fe673c9e317f206a627cb6b910336dbe",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
         "type": "github"
       },
       "original": {
@@ -320,11 +320,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1792503283,
-        "narHash": "sha256-vhe2jyvRCgufWPqDuDq1S3t3ypE+ka46IFutV02xKso=",
+        "lastModified": 1795963614,
+        "narHash": "sha256-n1a5xx+EsopmJXtW7iCKm/ZdWxndx4FJT8ZFpGbvkXo=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "cd4ea8d57de16f4810bc5f14207bac45fbf19f67",
+        "rev": "9aa1957a97793db1ac0df0b9f6a9d1da286a24f9",
         "type": "github"
       },
       "original": {
@@ -349,11 +349,11 @@
         "sops-nix": "sops-nix"
       },
       "locked": {
-        "lastModified": 1793509639,
-        "narHash": "sha256-fXtJXnEkm9lKkXG17bx2iJjn3Xq/6LiAH7N/uIcdAkE=",
+        "lastModified": 1796081089,
+        "narHash": "sha256-xIPy5gfvffq/KEicc1cMzRY/Zkaf01T11hd3TEHtZ7E=",
         "owner": "joshperry",
         "repo": "nuketown",
-        "rev": "407206943ea08a958208f30c59d6fd67f0b0144a",
+        "rev": "d0d6bc1fe4cb602eed24c91eb5cc8b7f4de29a0e",
         "type": "github"
       },
       "original": {
