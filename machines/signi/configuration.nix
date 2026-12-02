@@ -956,6 +956,18 @@ in {
     # Switch profile on lid open/close (not just display hotplug)
     hooks.postswitch = {
       "notify" = "echo 'autorandr: switched to $AUTORANDR_CURRENT_PROFILE'";
+      # autorandr treats a closed-lid eDP as absent, so it neither
+      # fingerprints nor touches it. On the nvidia-primary spec the panel
+      # (eDP-1-1) comes up lit at 0x0 under the Dell; i3 sees two
+      # overlapping outputs, treats them as clones and shrinks the bar and
+      # windows to 1920x1200. Turn off any lit eDP while the lid is closed.
+      "lid-closed-edp-off" = ''
+        if ${pkgs.gnugrep}/bin/grep -qs closed /proc/acpi/button/lid/*/state; then
+          for o in $(${pkgs.xrandr}/bin/xrandr | ${pkgs.gawk}/bin/awk '/^eDP[-0-9]* connected( primary)? [0-9]/ {print $1}'); do
+            ${pkgs.xrandr}/bin/xrandr --output "$o" --off
+          done
+        fi
+      '';
     };
   };
 
