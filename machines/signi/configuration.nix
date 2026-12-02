@@ -1052,15 +1052,32 @@ in {
 
   specialisation = {
     nvidia-primary.configuration = {
+      # NVIDIA's ICD manifest is nvidia_icd.json (it was nvidia_icd.x86_64.json
+      # in the 580 era). Pointing at a missing file leaves the Vulkan loader
+      # with zero drivers, which is what broke SteamVR's compositor ("Failed to
+      # initialize SDL vulkan"). Check `ls /run/opengl-driver/share/vulkan/icd.d`
+      # after driver bumps.
       environment.sessionVariables = {
-        VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.x86_64.json";
-        VK_ICD_FILENAMES = "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.x86_64.json";
+        VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json";
+        VK_ICD_FILENAMES = "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json";
         NODEVICE_SELECT = "1"; 
       };
 
       hardware.nvidia = {
         powerManagement.finegrained = lib.mkForce false;
         powerManagement.enable = true;
+        # 620.85.02 doesn't advertise PRIME "Source Output" on the NVIDIA X
+        # screen (xrandr --listproviders: NVIDIA-0 cap 0x0), so
+        # --setprovideroutputsource fails with BadValue and the Intel-wired
+        # eDP stays black. Keep this spec on 595 until a newer driver fixes it.
+        package = lib.mkForce (config.boot.kernelPackages.nvidiaPackages.mkDriver {
+          version = "595.112.07";
+          openSha256 = "sha256-nQnXGCcvo4i7eGaVft3Xc9dRUPPH0v9Zi87cfI4i/Ys=";
+          settingsSha256 = "sha256-2bWSou/9J3EojhSRXBol/+yGGu2XZ6EuCptb5qXHM14=";
+          sha256_64bit = "sha256-Gjjs1Tii2mIypzMBhAY69Z6fyUbJCMylVb0HkJhIufA=";
+          sha256_aarch64 = "";
+          persistencedSha256 = "";
+        });
         prime = {
           sync.enable = true;
           offload = {
