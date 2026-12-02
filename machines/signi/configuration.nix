@@ -879,10 +879,10 @@ in {
     #   source.drv feeding nvidia-open     → openSha256       (kernel modules)
     # A reboot is required to load the new kernel module.
     package = config.boot.kernelPackages.nvidiaPackages.mkDriver {
-      version = "595.112.07";
-      openSha256 = "sha256-nQnXGCcvo4i7eGaVft3Xc9dRUPPH0v9Zi87cfI4i/Ys=";
-      settingsSha256 = "sha256-2bWSou/9J3EojhSRXBol/+yGGu2XZ6EuCptb5qXHM14=";
-      sha256_64bit = "sha256-Gjjs1Tii2mIypzMBhAY69Z6fyUbJCMylVb0HkJhIufA=";
+      version = "620.85.02";
+      openSha256 = "sha256-pMAfJikevW482raBJdRBfqMwP9tJemA2znTVJRumPCo=";
+      settingsSha256 = "sha256-FNI2CPrH4Bwde4lHH4jiR8veuZLkz9mzJqnYfRRkMws=";
+      sha256_64bit = "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=";
       sha256_aarch64 = "";
       persistencedSha256 = "";
     };
