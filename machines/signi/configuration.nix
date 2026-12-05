@@ -1,6 +1,22 @@
 ({ pkgs, config, lib, ... }:
 let
   mkUserDefault = lib.mkOverride 999;
+
+  # autorandr treats a closed-lid eDP as absent, so it neither
+  # fingerprints nor touches it. On the nvidia-primary spec the panel
+  # (eDP-1-1) comes up lit at 0x0 under the Dell; i3 sees two overlapping
+  # outputs, treats them as clones and shrinks the bar and windows to
+  # 1920x1200. Turn off any lit eDP while the lid is closed. Runs as an
+  # autorandr postswitch hook (lid events) and from setupCommands at X
+  # start: there the layout already matches `docked`, so autorandr skips
+  # the switch and its hooks never run.
+  lid-closed-edp-off = pkgs.writeShellScript "lid-closed-edp-off" ''
+    if ${pkgs.gnugrep}/bin/grep -qs closed /proc/acpi/button/lid/*/state; then
+      for o in $(${pkgs.xrandr}/bin/xrandr | ${pkgs.gawk}/bin/awk '/^eDP[-0-9]* connected( primary)? [0-9]/ {print $1}'); do
+        ${pkgs.xrandr}/bin/xrandr --output "$o" --off
+      done
+    fi
+  '';
 in {
   imports = [
     ./hardware-configuration.nix
@@ -956,18 +972,7 @@ in {
     # Switch profile on lid open/close (not just display hotplug)
     hooks.postswitch = {
       "notify" = "echo 'autorandr: switched to $AUTORANDR_CURRENT_PROFILE'";
-      # autorandr treats a closed-lid eDP as absent, so it neither
-      # fingerprints nor touches it. On the nvidia-primary spec the panel
-      # (eDP-1-1) comes up lit at 0x0 under the Dell; i3 sees two
-      # overlapping outputs, treats them as clones and shrinks the bar and
-      # windows to 1920x1200. Turn off any lit eDP while the lid is closed.
-      "lid-closed-edp-off" = ''
-        if ${pkgs.gnugrep}/bin/grep -qs closed /proc/acpi/button/lid/*/state; then
-          for o in $(${pkgs.xrandr}/bin/xrandr | ${pkgs.gawk}/bin/awk '/^eDP[-0-9]* connected( primary)? [0-9]/ {print $1}'); do
-            ${pkgs.xrandr}/bin/xrandr --output "$o" --off
-          done
-        fi
-      '';
+      "lid-closed-edp-off" = "${lid-closed-edp-off}";
     };
   };
 
@@ -1009,8 +1014,13 @@ in {
     };
 
     displayManager = {
-      setupCommands = ''
+      # mkAfter: on the nvidia-primary spec the PRIME module appends
+      # `xrandr --setprovideroutputsource …; xrandr --auto`. Run before
+      # that, autorandr can't see the NVIDIA outputs yet, and --auto
+      # re-lights the closed-lid eDP afterwards.
+      setupCommands = lib.mkAfter ''
         ${pkgs.autorandr}/bin/autorandr --change --match-edid --default laptop
+        ${lid-closed-edp-off}
       '';
     };
 
