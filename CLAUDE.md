@@ -185,10 +185,8 @@ tmpfiles-resetup fixed the dir. Fix: no RuntimeDirectory (the script creates the
 only if missing), `restartIfChanged = false`, and `sops-age-yubikey-wipe.service`
 removes the key after each sops-install-secrets run.
 
-**Bug 4 (fixed 2026-12-10, needs reboot to verify)**: sops-nix c60841d (bumped for
+**Bug 4 (fixed and verified 2026-12-10)**: sops-nix c60841d (bumped for
 26.11) orders `sops-install-secrets` before `sysinit.target`, but it waits for our
 unlock, which needs `pcscd.socket`, which starts after `sysinit.target`. systemd broke
 the cycle by dropping the install: no `/run/secrets`, and the decrypted key stayed in
-`/run/sops-age`. Fix: the module forces sops-nix's previous `before` list. On the next
-reboot, check that `sops-install-secrets` is active, that there's no
-`/run/sops-age/keys.txt`, and that the journal has no "ordering cycle".
+`/run/sops-age`. Fix: the module forces sops-nix's previous `before` list.
