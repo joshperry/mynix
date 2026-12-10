@@ -47,6 +47,7 @@
   nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [
     "aseprite"
     "discord"
+    "discord-unwrapped"
     "nvidia-x11"
     "nvidia-settings"
     "steam"

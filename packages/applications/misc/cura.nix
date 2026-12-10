@@ -30,7 +30,7 @@ let
 
     extraInstallCommands =
       let
-        appimageContents = appimageTools.extractType2 { pname = name; inherit version src; };
+        appimageContents = appimageTools.extract { pname = name; inherit version src; };
       in
         ''
           mkdir -p $out/share/pixmaps

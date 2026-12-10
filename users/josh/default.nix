@@ -62,8 +62,6 @@
 
   programs.rofi = {
     enable = true;
-    font = "SauceCodePro Nerd Font Mono Bold 12";
-    terminal = lib.getExe pkgs.kitty;
     theme = "gruvbox-dark-hard";
     plugins = with pkgs; [
       rofi-file-browser
@@ -73,7 +71,9 @@
       rofi-top
       rofi-obsidian
     ];
-    extraConfig = {
+    settings = {
+      font = "SauceCodePro Nerd Font Mono Bold 12";
+      terminal = lib.getExe pkgs.kitty;
       modi = "window,run,ssh,combi,drun";
       combi-modi = "window,drun";
       ssh-command = "{terminal} -e '{ssh-client} {host} [-p {port}]'";
@@ -305,7 +305,11 @@
   # venus.lan/.local only resolve on the RV LAN, so this is inert off-LAN.
   programs.ssh = {
     enable = true;
-    matchBlocks."*".userKnownHostsFile = "~/.ssh/known_hosts ${pkgs.writeText "josh-lan-ca-known_hosts" ''
+    # HM's old implicit "*" defaults are going away. They were all OpenSSH's
+    # own defaults apart from UserKnownHostsFile (set here) and ControlPath
+    # (unused with ControlMaster off), so nothing needs copying over.
+    enableDefaultConfig = false;
+    settings."*".UserKnownHostsFile = "~/.ssh/known_hosts ${pkgs.writeText "josh-lan-ca-known_hosts" ''
       @cert-authority venus.lan,venus.local ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHRWwpqbzOCH6pPGfEYh5d+cbFnUEIEw0xPfiTDS7QKek7YI5hqwN1L+cZkEntqsMukQiFyIDCc7nGNszPxiBlg=
     ''}";
   };

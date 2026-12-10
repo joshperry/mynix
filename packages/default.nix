@@ -25,7 +25,6 @@ in
     cc-prism = pkgs.callPackage ./tools/cc-prism.nix {};
     itunes-backup-explorer = pkgs.callPackage ./tools/itunes-backup-explorer.nix {};
     prosody-filer-s3 = pkgs.callPackage ./tools/prosody-filer-s3.nix {};
-    purple-gowhatsapp = pkgs.callPackage ./applications/messaging/purple-gowhatsapp.nix {};
     tor-librewolf = pkgs.callPackage ./applications/misc/tor-librewolf.nix {};
     inherit kokoro-tts;
     ada-narrator = pkgs.callPackage ./ada-narrator { inherit kokoro-tts; };
@@ -38,7 +37,10 @@ in
     NvidiaOffloadApp = pkg: desktopName: patchDesktop pkg desktopName "^Exec=" "Exec=nvidia-offload ";
 
     # xss-lock branch that calls logind's SetLockedHint
-    xss-lock-hinted = pkgs.xss-lock.overrideAttrs (_: {
+    xss-lock-hinted = pkgs.xss-lock.overrideAttrs (old: {
+      # The branch's CMakeLists asks for a CMake older than 3.5, which
+      # CMake 4 (26.11) refuses to configure.
+      cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" ];
       src = pkgs.fetchFromGitHub {
         owner = "xdbob";
         repo = "xss-lock";

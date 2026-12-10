@@ -7,7 +7,7 @@
     imagemagick
     powerline
     powerline-go
-    silver-searcher
+    silver-searcher-ng
   ];
 
   programs.git = {

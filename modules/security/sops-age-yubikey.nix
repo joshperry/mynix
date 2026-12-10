@@ -41,6 +41,14 @@ in {
     # Use systemd-based sops activation so we can order our service before it
     sops.useSystemdActivation = true;
 
+    # sops-nix now orders sops-install-secrets before sysinit.target, but it has
+    # to wait for our unlock, which needs pcscd.socket, which starts after
+    # sysinit.target. systemd breaks that cycle by dropping the secrets install
+    # (no /run/secrets at all, 2026-12-10). Keep sops-nix's previous ordering.
+    # Units that need a secret early must order after sops-install-secrets.
+    systemd.services.sops-install-secrets.before =
+      mkForce [ "sysinit-reactivation.target" "shutdown.target" ];
+
     # pcscd is required for smartcard/YubiKey access
     services.pcscd.enable = true;
 

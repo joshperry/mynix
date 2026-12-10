@@ -2,10 +2,10 @@
   description = "NixOS configurations";
 
   inputs = {
-    nixpkgs = { url = "github:nixos/nixpkgs/nixos-26.05"; };
+    nixpkgs = { url = "github:nixos/nixpkgs/nixos-26.11"; };
     nixpkgs-unstable = { url = "github:nixos/nixpkgs/nixos-unstable"; };
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     disko = {
@@ -65,23 +65,15 @@
           import ./packages { pkgs = prev; }
         )
 
-        # Guerrilla-backport the aioimaplib test fix. nixpkgs 1762f3a
-        # (iroco-co/aioimaplib#138, "fix tests") landed on unstable but not
-        # release-26.05, so 26.05's aioimaplib fails its test suite under the
-        # current Python and breaks nuketown-daemon. Graft unstable's package
-        # EXPRESSION (same 2.0.1 source, just carrying the compat patch) into
-        # our 26.05 python sets — nothing in it is 3.14-specific but the patch
-        # filename. Drop this once 26.05 carries the fix.
-        # Unstable's 2.0.3 test_idle times out intermittently (failed two
-        # signi builds on 2026-11-30, passed on rebuild), so skip it.
+        # aioimaplib 2.0.3's test_idle times out intermittently (failed two
+        # signi builds on 2026-11-30, passed on rebuild) and breaks
+        # nuketown-daemon's build when it does, so skip it.
         (final: prev: {
           pythonPackagesExtensions = prev.pythonPackagesExtensions ++ [
             (pyfinal: pyprev: {
-              aioimaplib = (pyfinal.callPackage
-                "${inputs.nixpkgs-unstable}/pkgs/development/python-modules/aioimaplib"
-                { }).overridePythonAttrs (old: {
-                  disabledTests = (old.disabledTests or [ ]) ++ [ "test_idle" ];
-                });
+              aioimaplib = pyprev.aioimaplib.overridePythonAttrs (old: {
+                disabledTests = (old.disabledTests or [ ]) ++ [ "test_idle" ];
+              });
             })
           ];
         })

@@ -61,6 +61,7 @@
   # Which unfree packages to allow
   nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [
     "discord"
+    "discord-unwrapped"
     "joypixels"
     "resilio-sync"
     "saleae-logic"

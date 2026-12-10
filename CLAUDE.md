@@ -101,9 +101,9 @@ Package overlays are applied in this order (flake.nix:30-46):
 
 ## Flake Inputs
 
-- `nixpkgs`: NixOS 25.11 stable
+- `nixpkgs`: NixOS 26.11 stable
 - `nixpkgs-unstable`: NixOS unstable channel
-- `home-manager`: Release 25.11 (follows nixpkgs)
+- `home-manager`: Release 26.11 (follows nixpkgs)
 - `disko`: Declarative disk partitioning
 - `impermanence`: Ephemeral root filesystem support
 - `nix-snapshotter`: OCI container integration for Nix (local path)
@@ -175,7 +175,7 @@ to the unit's `before` list so X waits for decryption to complete.
 **Status**: Both fixes verified — the boot unlock has succeeded on every boot since
 2026-10-21 (journal).
 
-**Bug 3 (fixed 2026-11-14, needs reboot to verify)**: `RuntimeDirectory = "sops-age"`
+**Bug 3 (fixed 2026-11-14, verified 2026-12-10)**: `RuntimeDirectory = "sops-age"`
 (0700) reset nuketown's `d /run/sops-age 0773 root nuketown-secrets` for as long as the
 unit stayed active, so the broker (runs as josh) couldn't write the key and the first
 decrypting `nuketown-switch` of every boot was denied ("could not write
@@ -183,6 +183,12 @@ decrypting `nuketown-switch` of every boot was denied ("could not write
 write deny: before, the switch went ahead on the boot key left in /run, and its
 tmpfiles-resetup fixed the dir. Fix: no RuntimeDirectory (the script creates the dir
 only if missing), `restartIfChanged = false`, and `sops-age-yubikey-wipe.service`
-removes the key after each sops-install-secrets run. On the next reboot, check that
-`/run/sops-age` is `root:nuketown-secrets 773`, that there's no `keys.txt`, and that
-the first `nuketown-switch` goes through.
+removes the key after each sops-install-secrets run.
+
+**Bug 4 (fixed 2026-12-10, needs reboot to verify)**: sops-nix c60841d (bumped for
+26.11) orders `sops-install-secrets` before `sysinit.target`, but it waits for our
+unlock, which needs `pcscd.socket`, which starts after `sysinit.target`. systemd broke
+the cycle by dropping the install: no `/run/secrets`, and the decrypted key stayed in
+`/run/sops-age`. Fix: the module forces sops-nix's previous `before` list. On the next
+reboot, check that `sops-install-secrets` is active, that there's no
+`/run/sops-age/keys.txt`, and that the journal has no "ordering cycle".

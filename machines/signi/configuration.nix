@@ -186,8 +186,12 @@ in {
         # not a runtime decision; StrictHostKeyChecking=yes fails closed.
         programs.ssh = {
           enable = true;
-          matchBlocks."*" = {
-            userKnownHostsFile = builtins.toString (pkgs.writeText "ada-known_hosts" ''
+          # HM's implicit "*" defaults are going away; they matched OpenSSH's
+          # own apart from UserKnownHostsFile (set here) and ControlPath
+          # (unused with ControlMaster off).
+          enableDefaultConfig = false;
+          settings."*" = {
+            UserKnownHostsFile = builtins.toString (pkgs.writeText "ada-known_hosts" ''
               github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
               silo.loom.farm ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK429xZppZkGFdlhM3GnINUJD2K1/aiweypMQUp4Sw+s
               mino.lan,10.0.2.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIRoK8+kwamz4VpHNEca1lH4Hf9jsg5+/NlJ4I1mtOEq
@@ -199,11 +203,11 @@ in {
               seed-atl1-3,155.138.232.75 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIJMIm0e1MBAogdHi3/GfWtPW6R7NOwpTIE2HVx8yEla
               @cert-authority venus.lan,venus.local ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHRWwpqbzOCH6pPGfEYh5d+cbFnUEIEw0xPfiTDS7QKek7YI5hqwN1L+cZkEntqsMukQiFyIDCc7nGNszPxiBlg=
             '');
-            extraOptions.StrictHostKeyChecking = "yes";
+            StrictHostKeyChecking = "yes";
           };
-          matchBlocks."seed-atl1-1" = { hostname = "96.30.205.16"; user = "ada"; };
-          matchBlocks."seed-atl1-2" = { hostname = "144.202.24.202"; user = "ada"; };
-          matchBlocks."seed-atl1-3" = { hostname = "155.138.232.75"; user = "ada"; };
+          settings."seed-atl1-1" = { HostName = "96.30.205.16"; User = "ada"; };
+          settings."seed-atl1-2" = { HostName = "144.202.24.202"; User = "ada"; };
+          settings."seed-atl1-3" = { HostName = "155.138.232.75"; User = "ada"; };
         };
         # command-not-found handler: suggest nix run instead of failing silently.
         # Also the BASH_ENV init file (see profileExtra), so it is sourced by
@@ -387,6 +391,7 @@ in {
     "nvidia-x11"
     "nvidia-settings"
     "discord"
+    "discord-unwrapped"
     "HELI-X"
     "joypixels"
     "libfprint-2-tod1-goodix-550a"
@@ -501,9 +506,8 @@ in {
   # cap generations low enough that the ESP can't fill during a switch.
   boot.loader.systemd-boot.configurationLimit = 5;
   boot.loader.efi.canTouchEfiVariables = true;
-  # Needed by nuketown nuketown subvol rollback service
-  # Default since 26.05
-  boot.initrd.systemd.enable = true;
+  # systemd initrd (needed by nuketown's subvol rollback service) is the only
+  # initrd since 26.11; the boot.initrd.systemd.enable option was removed.
 
   # Load the iGPU driver in initrd (early KMS) so the LUKS/FDE prompt — and the
   # subsequent sops-YubiKey PIN — render on the external USB-C DP-alt monitor when
@@ -730,7 +734,9 @@ in {
     enable = true;
     alsa.enable = true;
     pulse.enable = true;
-    jack.enable = true;
+    # No jack.enable: it puts PipeWire's libjack on everyone's LD_LIBRARY_PATH
+    # (deprecated in 26.11). JACK clients get it per program instead, via
+    # pw-jack or a wrapper (see ardour in users/josh/machines/signi).
     # Allow ada (and other local users) to play audio via PulseAudio TCP
     extraConfig.pipewire-pulse."30-tcp" = {
       "pulse.cmd" = [{

@@ -5,7 +5,7 @@
     fzf
     powerline
     powerline-go
-    silver-searcher
+    silver-searcher-ng
   ];
 
   home.file.".local/bin/dev" = {

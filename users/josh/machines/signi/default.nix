@@ -41,9 +41,19 @@ in
   imports = [ ../.. ];
 
   home.packages = with pkgs; [
-    (pidgin.override { plugins = [ mynix.purple-gowhatsapp ]; })
-
-    ardour
+    # Ardour talks to PipeWire through its JACK API. Bake in what pw-jack
+    # does (PipeWire's libjack first on the library path) so the binaries and
+    # the desktop entry (Exec=ardour9, from PATH) don't load the real libjack.
+    (symlinkJoin {
+      name = "ardour-pw-jack-${ardour.version}";
+      paths = [ ardour ];
+      nativeBuildInputs = [ makeWrapper ];
+      postBuild = ''
+        for f in $out/bin/*; do
+          wrapProgram "$f" --prefix LD_LIBRARY_PATH : ${pipewire.jack}/lib
+        done
+      '';
+    })
 
     # LAN CA: issue/sign certs against the YubiKey-PIV CA. step-cli/-kms-plugin
     # for ad-hoc cert inspection; yubico-piv-tool to manage the PIV applet.
