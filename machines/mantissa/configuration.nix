@@ -29,13 +29,13 @@
   environment.systemPackages = with pkgs; [
     firefox
     irssi
-    light
+    brightnessctl
     pcsclite
     spice
     saleae-logic-2
     xclip
     yubikey-personalization
-    xss-lock-hinted
+    mynix.xss-lock-hinted
   ];
 
   users.users.josh = {
@@ -65,7 +65,10 @@
     "joypixels"
     "resilio-sync"
     "saleae-logic"
+    "saleae-logic-2"
   ];
+
+  nixpkgs.config.joypixels.acceptLicense = true;
 
   #nixpkgs.overlays = [
   #  (final: prev: {
@@ -100,7 +103,7 @@
 
   ###
   # Hardware
-  hardware.pulseaudio.enable = false;
+  services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
@@ -115,8 +118,7 @@
       intel-media-driver
       intel-vaapi-driver
       libvdpau-va-gl
-      vaapiIntel
-      vaapiVdpau
+      libva-vdpau-driver
     ];
   };
 
@@ -253,12 +255,14 @@
     enable = true;
     nssmdns4 = true;
     openFirewall = true;
-    domainName = "local";
-    publish = {
-      enable = true;
-      domain = true;
-      addresses = true;
-      workstation = true;
+    settings = {
+      server.domain-name = "local";
+      publish = {
+        disable-publishing = false;
+        publish-domain = true;
+        publish-addresses = true;
+        publish-workstation = true;
+      };
     };
   };
 

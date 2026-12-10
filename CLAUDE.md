@@ -83,9 +83,8 @@ Package overlays are applied in this order (flake.nix:30-46):
 ### Current Machines
 
 - **signi**: Primary graphical workstation (impermanence, nix-snapshotter, two users: josh + ada)
-- **bones**: Graphical workstation
-- **mantissa**: Graphical workstation
-- **xeeps**: Graphical workstation with solo.nix config
+- **bones**: Graphical workstation (old Windows gaming PC, rarely booted)
+- **mantissa**: Graphical laptop on the project bench, rarely booted
 - **liver**: Server (minimal user config from users/josh/server.nix). Has a mynix clone at `josh@6bit.com:~/dev/mynix` for remote builds. Ada's SSH key is in josh's account there.
 - **mino**: Server with disko and impermanence
 - **kago**: TerraMaster F5-221 NAS, migrated in place from TOS (kept its md/LVM/btrfs data volume; TOS's GRUB on the disks/flash hands over to NixOS's on md9). Deploy and history: `machines/kago/readme.md`

@@ -1,4 +1,4 @@
-({ pkgs, ... }: {
+({ config, pkgs, ... }: {
   imports = [
     ./hardware-configuration.nix
     ../../profiles/graphical.nix
@@ -48,6 +48,8 @@
     "aseprite"
     "discord"
     "discord-unwrapped"
+    "joypixels"
+    "nvidia-kernel-modules"
     "nvidia-x11"
     "nvidia-settings"
     "steam"
@@ -58,11 +60,14 @@
     "plexamp-4.8.3"
   ];
 
+  nixpkgs.config.joypixels.acceptLicense = true;
+
   nixpkgs.overlays = [
     (final: prev: {
-      xdg-desktop-portal = prev.xdg-desktop-portal.override {
+      # The test suite's location test fails without geolocation, so skip it.
+      xdg-desktop-portal = (prev.xdg-desktop-portal.override {
         enableGeoLocation = false;
-      };
+      }).overrideAttrs { doCheck = false; };
     })
   ];
 
@@ -107,7 +112,7 @@
 
   ###
   # Hardware
-  hardware.pulseaudio.enable = false;
+  services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
@@ -134,6 +139,8 @@
 
   # Video card driver
   hardware.nvidia = {
+    # GTX 1080 Ti (Pascal): 580 is the last driver series that supports it.
+    package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
     open = false;
     modesetting.enable = true;
   };
@@ -285,12 +292,14 @@
     enable = true;
     nssmdns4 = true;
     openFirewall = true;
-    domainName = "local";
-    publish = {
-      enable = true;
-      domain = true;
-      addresses = true;
-      workstation = true;
+    settings = {
+      server.domain-name = "local";
+      publish = {
+        disable-publishing = false;
+        publish-domain = true;
+        publish-addresses = true;
+        publish-workstation = true;
+      };
     };
   };
 

@@ -701,16 +701,6 @@
         ];
       };
 
-      xeeps = nixosSystem {
-        name = "xeeps";
-        system = "x86_64-linux";
-        users = {
-          josh = ({...}: {
-            imports = [./users/josh ./users/josh/solo.nix];
-          });
-        };
-      };
-      
     };
   };
 }

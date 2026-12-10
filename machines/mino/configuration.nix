@@ -305,6 +305,8 @@
 
     firewall = {
       enable = true;
+      # 26.11 defaults to "loose"; keep dropping spoofed sources on the router.
+      checkReversePath = "strict";
       allowedTCPPorts = [
         53 #DNS
       ];
@@ -464,17 +466,25 @@
   services.openssh = {
     enable = true;
     settings.PermitRootLogin = "no";
+    # Only the keys persisted above. 26.11 adds an ML-DSA one by default, which
+    # would be regenerated on every boot.
+    hostKeys = [
+      { type = "rsa"; bits = 4096; path = "/etc/ssh/ssh_host_rsa_key"; }
+      { type = "ed25519"; path = "/etc/ssh/ssh_host_ed25519_key"; }
+    ];
   };
 
   services.avahi = {
     enable = true;
     nssmdns4 = true;
-    domainName = "local";
-    publish = {
-      enable = true;
-      domain = true;
-      addresses = true;
-      workstation = true;
+    settings = {
+      server.domain-name = "local";
+      publish = {
+        disable-publishing = false;
+        publish-domain = true;
+        publish-addresses = true;
+        publish-workstation = true;
+      };
     };
   };
 
