@@ -214,6 +214,11 @@ in {
               @cert-authority venus.lan,venus.local ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBHRWwpqbzOCH6pPGfEYh5d+cbFnUEIEw0xPfiTDS7QKek7YI5hqwN1L+cZkEntqsMukQiFyIDCc7nGNszPxiBlg=
             '');
             StrictHostKeyChecking = "yes";
+            # Notice a dead connection within ~1 min (4 missed probes, 15 s
+            # apart) instead of hanging on it: a long remote command then
+            # exits 255 instead of waiting forever for output.
+            ServerAliveInterval = 15;
+            ServerAliveCountMax = 4;
           };
           settings."seed-atl1-1" = { HostName = "96.30.205.16"; User = "ada"; };
           settings."seed-atl1-2" = { HostName = "144.202.24.202"; User = "ada"; };
