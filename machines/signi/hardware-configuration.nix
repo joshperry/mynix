@@ -60,13 +60,13 @@
   fileSystems."/mnt/kago" =
     { device = "//kago.local/media";
       fsType = "cifs";
-      options = [ "credentials=${config.sops.secrets."kago/credentials".path}" "uid=1000" "gid=1000" "file_mode=0664" "dir_mode=0775" "nofail" "x-systemd.automount" "x-systemd.idle-timeout=60" ];
+      options = [ "credentials=${config.sops.secrets."kago/credentials".path}" "uid=1000" "gid=1000" "file_mode=0664" "dir_mode=0775" "nofail" "x-systemd.automount" ];
     };
 
   fileSystems."/mnt/kagobu" =
     { device = "//kago.local/bu";
       fsType = "cifs";
-      options = [ "credentials=${config.sops.secrets."kago/credentials".path}" "uid=1000" "gid=1000" "file_mode=0664" "dir_mode=0775" "nofail" "x-systemd.automount" "x-systemd.idle-timeout=60" ];
+      options = [ "credentials=${config.sops.secrets."kago/credentials".path}" "uid=1000" "gid=1000" "file_mode=0664" "dir_mode=0775" "nofail" "x-systemd.automount" ];
     };
 
   swapDevices = [ ];
