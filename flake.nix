@@ -287,6 +287,7 @@
       # A shell interface with useful tools for modifying and realizing mynix
       devShells.default = pkgs.mkShell{ #def.devShell
         packages = with pkgs; [
+          sops
           #def.buildsys
           (writers.writeBashBin "buildsys" ''
             set -e
