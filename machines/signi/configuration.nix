@@ -351,6 +351,9 @@ in {
     #(mynix.NvidiaOffloadApp mynix.HELI-X "HELI-X")
     mynix.HELI-X
     mynix.HELI-X11
+
+    # CUDA build; kernel targets come from nixpkgs.config.cudaCapabilities below
+    (llama-cpp.override { cudaSupport = true; })
   ];
 
   ###
@@ -370,8 +373,19 @@ in {
     "steam-unwrapped"
     "obsidian"
     "claude-code"
+    # CUDA redistributables for llama-cpp (NVIDIA binaries, hash-pinned)
+    "cccl"
+    "cuda_crt"
+    "cuda_cudart"
+    "cuda_nvcc"
+    "cuda_nvrtc"
+    "libcublas"
+    "libnvvm"
   ];
   nixpkgs.config.joypixels.acceptLicense = true;
+  # Only compile CUDA kernels for the RTX 4000 Ada (sm_89): much shorter
+  # builds, but store paths no CUDA cache has, so they always build locally.
+  nixpkgs.config.cudaCapabilities = [ "8.9" ];
 
   # Derive ada's age key from SSH private key for sops decryption.
   # Runs after sops-nix decrypts the SSH key.
