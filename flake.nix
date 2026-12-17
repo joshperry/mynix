@@ -650,6 +650,7 @@
         users = {
           josh = { imports = [
             ./users/josh/machines/signi
+            sops-nix.homeManagerModules.sops
             # Discord → phone while locked (machines/signi/pubsub-push.nix)
             inputs.pubsub-push.homeManagerModules.discord
             nuketown.homeManagerModules.approvalDaemon

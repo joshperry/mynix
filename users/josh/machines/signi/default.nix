@@ -1,4 +1,4 @@
-{ pkgs, lib, osConfig, ... }:
+{ config, pkgs, lib, osConfig, ... }:
 let
   # SteamVR's vrclient.so is a prebuilt binary that can't find its libs outside
   # the steam FHS env; point its rpath at the env's /usr/lib64 (what fixxr.sh
@@ -39,6 +39,38 @@ let
 in
 {
   imports = [ ../.. ];
+
+  # User-level secrets, separate from the system's: secrets/users/josh.yaml
+  # is encrypted only to the YubiKey GPG key (not signi's age key), and is
+  # decrypted by a user service at login into $XDG_RUNTIME_DIR/secrets.d.
+  sops = {
+    gnupg.home = config.programs.gpg.homedir;
+    # Same (patched) gnupg as the running agent.
+    gnupg.package = config.programs.gpg.package;
+    defaultSopsFile = ../../../../secrets/users/josh.yaml;
+    secrets.email-password = { };
+  };
+  # With a GPG key sops-nix hangs off graphical-session-pre.target, which
+  # nothing starts in the NixOS none+i3 session. graphical-session.target is
+  # reached (nixos-fake-graphical-session) after DISPLAY is imported, so
+  # pinentry can show. If the YubiKey was absent at login:
+  # systemctl --user restart sops-nix
+  systemd.user.services.sops-nix.Install.WantedBy =
+    lib.mkForce [ "graphical-session.target" ];
+
+  # git send-email via liver's submission port (STARTTLS required there).
+  # The password comes from the sops secret through a credential helper
+  # scoped to that server, so it is never in the git config or the store.
+  programs.git.settings = {
+    sendemail = {
+      smtpServer = "mail.6bit.com";
+      smtpServerPort = 587;
+      smtpEncryption = "tls";
+      smtpUser = "josh@6bit.com";
+    };
+    credential."smtp://mail.6bit.com:587".helper =
+      "!f() { test \"$1\" = get || exit 0; echo \"password=$(cat ${config.sops.secrets.email-password.path})\"; }; f";
+  };
 
   home.packages = with pkgs; [
     # Ardour talks to PipeWire through its JACK API. Bake in what pw-jack
