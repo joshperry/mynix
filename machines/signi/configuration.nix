@@ -754,6 +754,9 @@ in {
     pkgs.qmk-udev-rules
   ];
   services.udev.extraRules = ''
+    # Lid switch gets a .device unit for acpid to order on (see services.acpid)
+    SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_PATH}=="platform-PNP0C0D:00", TAG+="systemd"
+
     # LimeSuite
     SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="8613", SYMLINK+="stream-%k", MODE="666"
     SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="00f1", SYMLINK+="stream-%k", MODE="666"
@@ -965,20 +968,33 @@ in {
     };
   };
 
-  # Lid listener — autorandr's udev hook only fires on display hotplug,
-  # not lid events. This watches libinput for SWITCH_TOGGLE (lid) and
-  # triggers autorandr --change. --match-edid is required so the
-  # listener picks the docked profile via EDID rather than falling back
-  # to the laptop default and turning off the external display.
-  systemd.services.autorandr-lid-listener = {
-    description = "Autorandr lid listener";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "display-manager.service" ];
+  # Lid listener. autorandr's udev hook only fires on display hotplug,
+  # not lid events, so acpid runs autorandr --change on button/lid
+  # (autorandr issue #104). --match-edid is required so it picks the
+  # docked profile via EDID rather than falling back to the laptop
+  # default and turning off the external display.
+  services.acpid = {
+    enable = true;
+    lidEventCommands = ''
+      ${pkgs.autorandr}/bin/autorandr --batch --change --match-edid --default laptop
+    '';
+  };
+
+  # acpid gets lid events from the input layer, and in --netlink mode it
+  # opens every input device with a key in its table, keyboards included.
+  # Let it open only the lid switch: other opens fail with EPERM and
+  # acpid skips them. The udev tag gives the lid a .device unit, so
+  # acpid starts after the by-path link exists for DeviceAllow to resolve
+  # (udev rule in services.udev.extraRules above).
+  systemd.services.acpid = let
+    lidDev = "/dev/input/by-path/platform-PNP0C0D:00-event";
+    lidUnit = "dev-input-by\\x2dpath-platform\\x2dPNP0C0D:00\\x2devent.device";
+  in {
+    requires = [ lidUnit ];
+    after = [ lidUnit ];
     serviceConfig = {
-      Type = "simple";
-      Restart = "always";
-      RestartSec = 30;
-      ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.coreutils}/bin/stdbuf -oL ${pkgs.libinput}/bin/libinput debug-events | ${pkgs.gnugrep}/bin/grep -E --line-buffered \"^[[:space:]-]+event[0-9]+[[:space:]]+SWITCH_TOGGLE[[:space:]]\" | while read line; do ${pkgs.autorandr}/bin/autorandr --batch --change --match-edid --default laptop; done'";
+      DevicePolicy = "closed";
+      DeviceAllow = [ "${lidDev} r" ];
     };
   };
 
