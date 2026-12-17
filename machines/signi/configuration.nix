@@ -500,6 +500,16 @@ in {
   # 13 Intel Ultra, same symptom, fixed by i915-in-initrd. iGPU only — never nvidia.
   boot.initrd.kernelModules = [ "i915" ];
 
+  # TEMP: testing a proposed upstream patch. The ACPI button driver reports
+  # lid changes only via the SW_LID input switch (needs root or the input
+  # group); this also sends a "button/lid" ACPI netlink event, like the
+  # power button, which unprivileged users can receive. Data is the _LID
+  # state (1 open, 0 closed). acpid will see each lid change twice.
+  boot.kernelPatches = [{
+    name = "acpi-button-lid-netlink";
+    patch = ./patches/acpi-button-lid-netlink.patch;
+  }];
+
   #boot.blacklistedKernelModules = [ "nouveau" "nvidia" ];
 
   security.polkit.enable = true;

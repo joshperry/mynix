@@ -1,0 +1,88 @@
+From 3666584d1301d2829adbd092656b3dee8d271529 Mon Sep 17 00:00:00 2001
+From: Ada <ada@6bit.com>
+Date: Thu, 17 Dec 2026 03:26:09 -0700
+Subject: [PATCH] ACPI: button: Send lid events via netlink
+
+Lid changes are reported only through the SW_LID input switch, so any
+process that wants to follow the lid has to open the lid's evdev node.
+That needs root or membership in the input group, and the group grants
+the same access to every keyboard. The power and sleep buttons, by
+contrast, also send an ACPI genetlink event. The acpi_mc_group multicast
+group has no GENL_MCAST_CAP_* flags, so any local user can listen.
+
+The lid had a channel like that until /proc/acpi/event was dropped by
+commit 1696d9dc57e0 ("ACPI: Remove the old /proc/acpi/event interface").
+After that, a netlink event came back for the power and sleep buttons
+only, in
+commit 0bf6368ee8f2 ("ACPI / button: Add ACPI Button event via netlink routine").
+That fixed a reported shutdown regression (bug 71721). The lid was not
+mentioned in that bug or on the list, and has had no event outside the
+input layer since.
+
+Send a "button/lid" netlink event whenever the lid state reported to
+the input layer changes. The event type is ACPI_BUTTON_NOTIFY_STATUS
+(0x80) and the data is the new state as returned by _LID: 1 for open,
+0 for closed. This matches how ac_adapter reports its state.
+
+Firmware may notify the lid device several times for one change; a Dell
+laptop here sends three. The input layer drops the repeated SW_LID
+values, so record the last state sent via netlink and send only
+changes. The record is set without sending when the input device is
+opened, so initializing the lid state sends nothing. Changes found on
+resume are sent, as they are for SW_LID.
+
+acpid already listens on both the input layer and netlink, so rules
+matching "button/lid.*" will now fire twice per lid change: once for
+"button/lid LID open|close" from the input layer and once for
+"button/lid PNP0C0D:00 00000080 0000000x" from netlink. The power
+button already behaves this way.
+
+Backport to 6.18 for local testing on signi; the upstream draft is
+against mainline, which uses button->class.
+---
+ drivers/acpi/button.c | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/drivers/acpi/button.c b/drivers/acpi/button.c
+index 44a1f26..e86ca5e 100644
+--- a/drivers/acpi/button.c
++++ b/drivers/acpi/button.c
+@@ -199,6 +199,7 @@ struct acpi_button {
+ 	char phys[32];			/* for input device */
+ 	unsigned long pushed;
+ 	int last_state;
++	int netlink_state;		/* lid state last sent via netlink */
+ 	ktime_t last_time;
+ 	bool suspended;
+ 	bool lid_state_initialized;
+@@ -305,6 +306,19 @@ static int acpi_lid_notify_state(struct acpi_button *button, int state)
+ 		input_sync(button->input);
+ 		button->last_state = !!state;
+ 		button->last_time = ktime_get();
++
++		/*
++		 * Firmware may notify more than once per lid change. The input
++		 * layer drops repeated SW_LID values, so report only changes
++		 * via netlink as well.
++		 */
++		if (button->netlink_state != !!state) {
++			button->netlink_state = !!state;
++			acpi_bus_generate_netlink_event(acpi_device_class(device),
++							dev_name(&device->dev),
++							ACPI_BUTTON_NOTIFY_STATUS,
++							!!state);
++		}
+ 	}
+ 
+ 	return 0;
+@@ -547,6 +561,7 @@ static int acpi_lid_input_open(struct input_dev *input)
+ 	struct acpi_device *device = button->adev;
+ 
+ 	button->last_state = !!acpi_lid_evaluate_state(device);
++	button->netlink_state = button->last_state;
+ 	button->last_time = ktime_get();
+ 	acpi_lid_initialize_state(button);
+ 
+-- 
+2.56.1
+
