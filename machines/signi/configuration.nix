@@ -762,7 +762,15 @@ in {
   services.udev.packages = [
     # pkgs.mynix.stm-dfu-udev-rules  # Disabled: conflicts with ada setfacl rules below
     pkgs.qmk-udev-rules
+    # Sony cameras (all modes, incl. the firmware updater's 054c:03e2): seat
+    # user access, so a qemu:///session VM can pass them through by vendor ID.
+    # Its own file: uaccess must be tagged before 73-seat-late.rules applies
+    # ACLs, and extraRules lands in 99-local.rules.
+    (pkgs.writeTextDir "lib/udev/rules.d/70-sony-camera.rules" ''
+      SUBSYSTEM=="usb", ATTR{idVendor}=="054c", TAG+="uaccess"
+    '')
   ];
+
   services.udev.extraRules = ''
     # Lid switch gets a .device unit for acpid to order on (see services.acpid)
     SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_PATH}=="platform-PNP0C0D:00", TAG+="systemd"
