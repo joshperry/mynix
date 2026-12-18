@@ -217,7 +217,17 @@
     userlist = [
       "janus"
     ];
+    # Explicit FTPS (Sony "Secure Protocol") with the kago.6bit.com cert from
+    # webdav.nix. vsftpd reads it as root, so the webdav group doesn't matter.
+    rsaCertFile = "/var/lib/acme/kago.6bit.com/fullchain.pem";
+    rsaKeyFile = "/var/lib/acme/kago.6bit.com/key.pem";
+    ssl_tlsv1 = false;  # TLS 1.0; 1.2 and 1.3 stay on
     extraConfig = ''
+      # vsftpd's default is DES-CBC3-SHA only, which can't use an ECDSA cert.
+      ssl_ciphers=HIGH:!aNULL:!MD5
+      # Embedded FTPS clients often don't reuse the control session's TLS
+      # session on data connections.
+      require_ssl_reuse=NO
       # Upload-only allowlist (no APPE/DELE/RNFR/SITE/RETR...). If the
       # camera needs another command, log_ftp_protocol shows it in the journal.
       cmds_allowed=USER,PASS,SYST,FEAT,OPTS,TYPE,PWD,CWD,CDUP,PASV,EPSV,PORT,EPRT,STOR,LIST,NLST,SIZE,MDTM,NOOP,QUIT
@@ -233,6 +243,7 @@
   # The vsftpd module only defines its PAM service for virtual users; without
   # one, logins fall through to pam.d/other (warn + deny).
   security.pam.services.vsftpd = { };
+  security.acme.certs."kago.6bit.com".reloadServices = [ "vsftpd.service" ];
 
   # Existing library, metadata and preferences from TOS (/home/plex there).
   # Reached via the top-level mount: the plex unit has ProtectHome, which hides
