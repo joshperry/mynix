@@ -68,6 +68,9 @@
     settings = {
       PermitRootLogin = "no";
       PasswordAuthentication = false;
+      # janus has a password for vsftpd; keyboard-interactive would let it
+      # through PAM here (no shell, but port forwarding).
+      DenyUsers = [ "janus" ];
     };
   };
 
@@ -104,7 +107,6 @@
     uid = 1001;
     isSystemUser = true;
     group = "josh";
-    extraGroups = [ "nas" ];
     home = "/mnt/md0/media/pic/camftp";
     hashedPassword = "$6$rounds=1000$5flamcsM56NEpe2B$/yJpl9bjaMI43fDXR3G9pvxOxT4z8zrtQYazoWyUIZfHOmjthzqwrVdTQUMfGFmtUWW4n0948JOF0lmz6L0JH/";
   };
@@ -216,7 +218,10 @@
       "janus"
     ];
     extraConfig = ''
-      cmds_denied=DELE,RMD,MKD,RNTO,RNFR
+      # Upload-only allowlist (no APPE/DELE/RNFR/SITE/RETR...). If the
+      # camera needs another command, log_ftp_protocol shows it in the journal.
+      cmds_allowed=USER,PASS,SYST,FEAT,OPTS,TYPE,PWD,CWD,CDUP,PASV,EPSV,PORT,EPRT,STOR,LIST,NLST,SIZE,MDTM,NOOP,QUIT
+      chmod_enable=NO
       delete_failed_uploads=YES
       download_enable=NO
       hide_ids=YES
