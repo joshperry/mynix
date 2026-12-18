@@ -99,13 +99,13 @@
   };
   users.groups.josh = { gid = 1000; };
 
-  # Samba-only account (no shell login).
+  # User for camera FTP uploads
   users.users.janus = {
     uid = 1001;
-    group = "janus";
-    isNormalUser = true;
-    hashedPassword = "!";
+    group = "josh";
     extraGroups = [ "nas" ];
+    home = "/mnt/md0/media/pic/camftp";
+    hashedPassword = "$6$rounds=1000$5flamcsM56NEpe2B$/yJpl9bjaMI43fDXR3G9pvxOxT4z8zrtQYazoWyUIZfHOmjthzqwrVdTQUMfGFmtUWW4n0948JOF0lmz6L0JH/";
   };
   users.groups.janus = { gid = 1001; };
 
@@ -186,15 +186,43 @@
         "map to guest" = "never";
         "fruit:aapl" = "yes";
       };
-      public = share "/mnt/md0/public" "josh janus ada";
-      appdata = share "/mnt/md0/appdata" "josh ada";
-      media = share "/mnt/md0/media" "josh janus ada" // recycle;
+      public = share "/mnt/md0/public" "josh";
+      appdata = share "/mnt/md0/appdata" "josh";
+      media = share "/mnt/md0/media" "josh" // recycle;
       bu = share "/mnt/md0/bu" "josh" // recycle;
     };
   };
   services.samba-wsdd = {
     enable = true;
     openFirewall = true;
+  };
+
+  ## FTP Setup
+  networking.firewall.allowedTCPPorts = [ 21 ];
+  networking.firewall.allowedTCPPortRanges = [
+    # vsftpd pasv ports
+    { from = 51000; to = 51009; }
+  ];
+
+  services.vsftpd = {
+    enable = true;
+    localUsers = true;
+    chrootlocalUser = true;
+    writeEnable = true;
+    allowWriteableChroot = true;
+    userlistEnable = true;
+    userlist = [
+      "janus"
+    ];
+    extraConfig = ''
+      cmds_denied=DELE,RMD,MKD,RNTO,RNFR
+      delete_failed_uploads=YES
+      download_enable=NO
+      hide_ids=YES
+      log_ftp_protocol=YES
+      pasv_min_port=51000
+      pasv_max_port=51009
+    '';
   };
 
   # Existing library, metadata and preferences from TOS (/home/plex there).
