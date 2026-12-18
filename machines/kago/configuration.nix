@@ -217,17 +217,19 @@
     userlist = [
       "janus"
     ];
-    # Explicit FTPS (Sony "Secure Protocol"). Uses an RSA cert (below): the
-    # a7C (fw 1.0) offers only RSA/DHE-RSA AES-CBC-SHA suites and RSA
-    # signature algorithms, so the ECDSA webdav cert gets "no shared cipher".
-    rsaCertFile = "/var/lib/acme/kago-rsa/fullchain.pem";
-    rsaKeyFile = "/var/lib/acme/kago-rsa/key.pem";
+    # Explicit FTPS (Sony "Secure Protocol") with the ECDSA kago.6bit.com cert
+    # from webdav.nix; vsftpd reads it as root. Needs a7C firmware >= 2.03:
+    # 1.0 offered only RSA/DHE-RSA suites and RSA signatures ("no shared
+    # cipher"); 2.03 offers ECDHE-ECDSA, P-256/384 and ECDSA signatures.
+    rsaCertFile = "/var/lib/acme/kago.6bit.com/fullchain.pem";
+    rsaKeyFile = "/var/lib/acme/kago.6bit.com/key.pem";
     ssl_tlsv1 = false;  # TLS 1.0; 1.2 and 1.3 stay on
     forceLocalLoginsSSL = true;
     forceLocalDataSSL = true;
     extraConfig = ''
-      # vsftpd's default is DES-CBC3-SHA only, which can't use an ECDSA cert.
-      ssl_ciphers=HIGH:!aNULL:!MD5
+      # TLS 1.2 suites (vsftpd's default is DES-CBC3-SHA only): forward-secret
+      # AEAD only. The camera (fw 2.03) picks ECDHE-ECDSA-AES256-GCM-SHA384.
+      ssl_ciphers=ECDHE+AESGCM:ECDHE+CHACHA20
       # Embedded FTPS clients often don't reuse the control session's TLS
       # session on data connections.
       require_ssl_reuse=NO
@@ -246,17 +248,11 @@
   # The vsftpd module only defines its PAM service for virtual users; without
   # one, logins fall through to pam.d/other (warn + deny).
   security.pam.services.vsftpd = { };
-  # Same name and acme-dns account as the webdav cert in webdav.nix, RSA key.
-  security.acme.certs.kago-rsa = {
-    domain = "kago.6bit.com";
-    keyType = "rsa2048";
-    inherit (config.security.acme.certs."kago.6bit.com") dnsProvider environmentFile;
-    reloadServices = [ "vsftpd.service" ];
-  };
-  # acme-kago-rsa puts a placeholder cert in place until the first order.
+  security.acme.certs."kago.6bit.com".reloadServices = [ "vsftpd.service" ];
+  # acme-kago.6bit.com puts a placeholder cert in place until the first order.
   systemd.services.vsftpd = {
-    wants = [ "acme-kago-rsa.service" ];
-    after = [ "acme-kago-rsa.service" ];
+    wants = [ "acme-kago.6bit.com.service" ];
+    after = [ "acme-kago.6bit.com.service" ];
   };
 
   # Existing library, metadata and preferences from TOS (/home/plex there).
