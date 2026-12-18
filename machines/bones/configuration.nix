@@ -103,7 +103,6 @@
   # networking.firewall.allowedUDPPorts = [ ... ];
   networking.firewall.enable = true;
 
-  networking.firewall.allowedTCPPorts = [ 21 ];
   # Set your time zone.
   time.timeZone = "MST7MDT";
 
@@ -303,42 +302,6 @@
     };
   };
 
-
-  ## FTP Setup
-
-  # User for camera FTP uploads
-  users.users.janus = {
-    group = "josh";
-    home = "/mnt/kago/pic/camftp";
-    initialHashedPassword = "$6$rounds=1000$M3h5rHnoZ8NVtllY$Sa4PhtobRQA6.wn7tvJoYdPo06kGc9vgdcCT0Wtbpt20RB3A6Ck7C.5g8d1F1X1.kYw.3RXaPXkHXeP6X0Afz.";
-    isSystemUser = true;
-  };
-
-  networking.firewall.allowedTCPPortRanges = [
-    # vsftpd pasv ports
-    { from = 51000; to = 51009; }
-  ];
-
-  services.vsftpd = {
-    enable = true;
-    localUsers = true;
-    chrootlocalUser = true;
-    writeEnable = true;
-    allowWriteableChroot = true;
-    userlistEnable = true;
-    userlist = [
-      "janus"
-    ];
-    extraConfig = ''
-      cmds_denied=DELE,RMD,MKD,RNTO,RNFR
-      delete_failed_uploads=YES
-      download_enable=NO
-      hide_ids=YES
-      log_ftp_protocol=YES
-      pasv_min_port=51000
-      pasv_max_port=51009
-    '';
-  };
 
   services.udev.packages = [ 
     # QMK keyboards
