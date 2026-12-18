@@ -102,6 +102,7 @@
   # User for camera FTP uploads
   users.users.janus = {
     uid = 1001;
+    isSystemUser = true;
     group = "josh";
     extraGroups = [ "nas" ];
     home = "/mnt/md0/media/pic/camftp";
@@ -224,6 +225,9 @@
       pasv_max_port=51009
     '';
   };
+  # The vsftpd module only defines its PAM service for virtual users; without
+  # one, logins fall through to pam.d/other (warn + deny).
+  security.pam.services.vsftpd = { };
 
   # Existing library, metadata and preferences from TOS (/home/plex there).
   # Reached via the top-level mount: the plex unit has ProtectHome, which hides
