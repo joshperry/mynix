@@ -15,6 +15,8 @@
 - Files are renamed (same filesystem only), never copied or overwritten.
 - --cache FILE keeps the EXIF dates read (keyed by path, size, mtime), so a
   dry run can feed --apply without exiftool going through everything again.
+- --flag FILE: only move while FILE exists (checked again after reading EXIF,
+  right before moving), so deleting it stops a run.
 - Dry run unless --apply. Every move is appended to an undo log in DEST;
   `--undo LOG` reverses it.
 
@@ -195,6 +197,8 @@ def main():
     ap.add_argument("--apply", action="store_true", help="actually move files")
     ap.add_argument("--cache", metavar="FILE",
                     help="EXIF date cache to read and update (JSON)")
+    ap.add_argument("--flag", metavar="FILE",
+                    help="exit without moving anything unless FILE exists")
     ap.add_argument("--undo", metavar="LOG", help="reverse a previous --apply")
     a = ap.parse_args()
 
@@ -209,6 +213,9 @@ def main():
 
     if not (a.src and a.dest):
         ap.error("src and dest are required")
+    if a.flag and not os.path.exists(a.flag):
+        print(f"{a.flag} missing, not running", file=sys.stderr)
+        return
     src, dest = os.path.abspath(a.src), os.path.abspath(a.dest)
     os.makedirs(dest, exist_ok=True) if a.apply else None
     if a.apply and os.stat(src).st_dev != os.stat(dest).st_dev:
@@ -231,6 +238,10 @@ def main():
         return
 
     if not moves:
+        return
+    if a.flag and not os.path.exists(a.flag):
+        print(f"{a.flag} removed, stopping before moving anything",
+              file=sys.stderr)
         return
     log = os.path.join(dest, f".sort-filmroll-{datetime.datetime.now():%Y%m%dT%H%M%S}.tsv")
     with open(log, "w") as lf:

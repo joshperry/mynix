@@ -1,17 +1,23 @@
 { pkgs, kago-notify, ... }:
-# Camera uploads (vsftpd, janus -> camftp) are sorted into darktable film
-# rolls once camftp has been quiet for a while:
+# Batch camera uploads (vsftpd, janus -> camftp/batch) are sorted into
+# darktable film rolls once camftp/batch has been quiet for a while:
 #
-#   camftp/DSC01234.ARW  ->  filmrolls/2026/05-06/20260506_0042.ARW
+#   camftp/batch/DSC01234.ARW  ->  filmrolls/2026/05-06/20260506_0042.ARW
 #
 # then josh imports filmrolls (recursive, new files only) in darktable. The
 # same tool sorted the old flat dump (filmroll) on 2026-12-18; see
 # sort-filmroll.py for naming, sidecars and --undo.
+#
+# Only while camftp/batch/run exists: delete it to pause sorting (e.g. to
+# work on uploaded files); a run in progress stops before moving anything.
+# Live (shoot-and-upload) transfers are meant for a different tool: a shot
+# trickling in over more than quietMinutes would be split across runs.
 let
   pic = "/mnt/md0/media/pic";
-  src = "${pic}/camftp";
+  src = "${pic}/camftp/batch";
+  flag = "${src}/run";
   dest = "${pic}/filmrolls";
-  quietMinutes = 10;
+  quietMinutes = 3;
 
   sort-filmroll = pkgs.runCommand "sort-filmroll" {
     nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -22,19 +28,21 @@ let
       --prefix PATH : ${pkgs.exiftool}/bin
   '';
 
-  # Run only when camftp holds a non-empty file and nothing in it (files or
-  # the directory itself) changed in the last quietMinutes. vsftpd deletes
-  # failed uploads (delete_failed_uploads), so a quiet dir has whole files.
+  # Run only when the flag exists, src holds a non-empty file and nothing in
+  # it (files or the directory itself) changed in the last quietMinutes.
+  # vsftpd deletes failed uploads (delete_failed_uploads), so a quiet dir has
+  # whole files.
   quiet = pkgs.writeShellScript "camftp-quiet" ''
     export PATH=${pkgs.findutils}/bin
-    [ -n "$(find ${src} -maxdepth 1 -type f -size +0 -print -quit)" ] || exit 1
-    [ -z "$(find ${src} -maxdepth 1 -mmin -${toString quietMinutes} -print -quit)" ]
+    [ -e ${flag} ] || exit 1
+    [ -n "$(find ${src} -maxdepth 1 -type f ! -name run -size +0 -print -quit)" ] || exit 1
+    [ -z "$(find ${src} -maxdepth 1 ! -name run -mmin -${toString quietMinutes} -print -quit)" ]
   '';
 
   # Runs as janus; leaves a summary for notify (root: the XMPP secret is
   # root-only) when anything moved.
   run = pkgs.writeShellScript "camftp-sort" ''
-    out=$(${sort-filmroll}/bin/sort-filmroll --apply ${src} ${dest} 2>&1)
+    out=$(${sort-filmroll}/bin/sort-filmroll --apply --flag ${flag} ${src} ${dest} 2>&1)
     status=$?
     printf '%s\n' "$out"
     [ $status -eq 0 ] || exit $status
@@ -81,8 +89,7 @@ in
   systemd.timers.camftp-sort = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
-      OnCalendar = "*:0/5";
-      RandomizedDelaySec = 30;
+      OnCalendar = "minutely";
     };
   };
 }
