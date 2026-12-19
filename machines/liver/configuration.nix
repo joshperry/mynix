@@ -16,6 +16,14 @@
       "ghost/env" = { };
       "acme/gce_credentials" = { };
       "xmpp/s3secret" = { };
+      # 2048-bit DKIM key; opendkim reads it as keyPath/<selector>.private
+      "opendkim/s2026" = {
+        owner = "opendkim";
+        group = "opendkim";
+        mode = "0400";
+        path = "/var/lib/opendkim/keys/s2026.private";
+        restartUnits = [ "opendkim.service" ];
+      };
     };
   };
 
@@ -419,29 +427,10 @@
   # ── OpenDKIM ──────────────────────────────────────────────────
   services.opendkim = {
     enable = true;
-    selector = "dkim";
+    selector = "s2026";
     domains = "csl:6bit.com";
     keyPath = "/var/lib/opendkim/keys";
     socket = "inet:8891@localhost";
-  };
-
-  # Copy DKIM key from old disk on first boot (runs as a oneshot before opendkim)
-  systemd.services.opendkim-key-init = {
-    description = "Initialize OpenDKIM key from old disk";
-    before = [ "opendkim.service" ];
-    wantedBy = [ "multi-user.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      mkdir -p /var/lib/opendkim/keys
-      if [ ! -f /var/lib/opendkim/keys/dkim.private ] && [ -f /mnt/old/etc/opendkim/dkim.private ]; then
-        cp /mnt/old/etc/opendkim/dkim.private /var/lib/opendkim/keys/dkim.private
-      fi
-      chown -R opendkim:opendkim /var/lib/opendkim
-      chmod 600 /var/lib/opendkim/keys/dkim.private
-    '';
   };
 
   # ── Postgrey ──────────────────────────────────────────────────
