@@ -67,7 +67,9 @@ in
       User = "janus";
       SupplementaryGroups = [ "nas" ];
       ProtectSystem = "strict";
-      ReadWritePaths = [ src dest ];
+      # One path covering both: separate ReadWritePaths are separate bind
+      # mounts in the unit's namespace, and rename() across them is EXDEV.
+      ReadWritePaths = [ pic ];
       ProtectHome = true;
       PrivateTmp = true;
       NoNewPrivileges = true;
