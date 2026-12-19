@@ -10,6 +10,7 @@
     ./health.nix
     ./notify.nix
     ./webdav.nix
+    ./filmroll.nix
     ../../profiles/server.nix
   ];
 
