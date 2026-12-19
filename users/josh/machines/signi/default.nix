@@ -160,6 +160,37 @@ in
   # home-manager's systemd type rejects. Remove it when not set.
   systemd.user.services.k3s.Service.EnvironmentFile = lib.mkForce [];
 
+  # Switch autorandr profile on lid open/close. autorandr's udev hook only
+  # fires on display hotplug (autorandr issue #104). logind already reads
+  # the lid switch and sends PropertiesChanged for LidClosed (one signal
+  # per change, value inline) to any system-bus subscriber, so this needs
+  # no root, input group or acpid. --match-edid so it picks docked by
+  # EDID instead of falling back to laptop and dropping the Dell.
+  systemd.user.services.autorandr-lid = {
+    Unit = {
+      Description = "Run autorandr when logind reports a lid change";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = toString (pkgs.writeShellScript "autorandr-lid" ''
+        ${pkgs.glib.bin}/bin/gdbus monitor --system \
+            --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 |
+          while IFS= read -r line; do
+            case $line in
+              *"'LidClosed': <"*)
+                echo "$line"
+                ${pkgs.autorandr}/bin/autorandr --change --match-edid --default laptop || true
+                ;;
+            esac
+          done
+      '');
+      Restart = "always";
+      RestartSec = 2;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   # Also runs at login, which picks up a steam package change from a switch.
   systemd.user.services.steamvr-fix-rpath = {
     Unit.Description = "Point SteamVR's vrclient.so rpath at the steam FHS env";

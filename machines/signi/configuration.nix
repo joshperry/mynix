@@ -7,9 +7,9 @@ let
   # (eDP-1-1) comes up lit at 0x0 under the Dell; i3 sees two overlapping
   # outputs, treats them as clones and shrinks the bar and windows to
   # 1920x1200. Turn off any lit eDP while the lid is closed. Runs as an
-  # autorandr postswitch hook (lid events) and from setupCommands at X
-  # start: there the layout already matches `docked`, so autorandr skips
-  # the switch and its hooks never run.
+  # autorandr postswitch hook (lid events, via josh's autorandr-lid) and
+  # from setupCommands at X start: there the layout already matches
+  # `docked`, so autorandr skips the switch and its hooks never run.
   lid-closed-edp-off = pkgs.writeShellScript "lid-closed-edp-off" ''
     if ${pkgs.gnugrep}/bin/grep -qs closed /proc/acpi/button/lid/*/state; then
       for o in $(${pkgs.xrandr}/bin/xrandr | ${pkgs.gawk}/bin/awk '/^eDP[-0-9]* connected( primary)? [0-9]/ {print $1}'); do
@@ -500,16 +500,6 @@ in {
   # 13 Intel Ultra, same symptom, fixed by i915-in-initrd. iGPU only — never nvidia.
   boot.initrd.kernelModules = [ "i915" ];
 
-  # TEMP: testing a proposed upstream patch. The ACPI button driver reports
-  # lid changes only via the SW_LID input switch (needs root or the input
-  # group); this also sends a "button/lid" ACPI netlink event, like the
-  # power button, which unprivileged users can receive. Data is the _LID
-  # state (1 open, 0 closed). acpid will see each lid change twice.
-  boot.kernelPatches = [{
-    name = "acpi-button-lid-netlink";
-    patch = ./patches/acpi-button-lid-netlink.patch;
-  }];
-
   #boot.blacklistedKernelModules = [ "nouveau" "nvidia" ];
 
   security.polkit.enable = true;
@@ -772,9 +762,6 @@ in {
   ];
 
   services.udev.extraRules = ''
-    # Lid switch gets a .device unit for acpid to order on (see services.acpid)
-    SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_PATH}=="platform-PNP0C0D:00", TAG+="systemd"
-
     # LimeSuite
     SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="8613", SYMLINK+="stream-%k", MODE="666"
     SUBSYSTEM=="usb", ATTR{idVendor}=="04b4", ATTR{idProduct}=="00f1", SYMLINK+="stream-%k", MODE="666"
@@ -986,35 +973,16 @@ in {
     };
   };
 
-  # Lid listener. autorandr's udev hook only fires on display hotplug,
-  # not lid events, so acpid runs autorandr --change on button/lid
-  # (autorandr issue #104). --match-edid is required so it picks the
-  # docked profile via EDID rather than falling back to the laptop
-  # default and turning off the external display.
-  services.acpid = {
-    enable = true;
-    lidEventCommands = ''
-      ${pkgs.autorandr}/bin/autorandr --batch --change --match-edid --default laptop
-    '';
-  };
+  # Lid listener: josh's autorandr-lid user service (users/josh/machines/
+  # signi), driven by logind's LidClosed D-Bus signal.
 
-  # acpid gets lid events from the input layer, and in --netlink mode it
-  # opens every input device with a key in its table, keyboards included.
-  # Let it open only the lid switch: other opens fail with EPERM and
-  # acpid skips them. The udev tag gives the lid a .device unit, so
-  # acpid starts after the by-path link exists for DeviceAllow to resolve
-  # (udev rule in services.udev.extraRules above).
-  systemd.services.acpid = let
-    lidDev = "/dev/input/by-path/platform-PNP0C0D:00-event";
-    lidUnit = "dev-input-by\\x2dpath-platform\\x2dPNP0C0D:00\\x2devent.device";
-  in {
-    requires = [ lidUnit ];
-    after = [ lidUnit ];
-    serviceConfig = {
-      DevicePolicy = "closed";
-      DeviceAllow = [ "${lidDev} r" ];
-    };
-  };
+  # acpid has no handlers here; the nvidia module enables it because the
+  # nvidia X driver reads events from its socket (AC/battery, dock; those
+  # arrive over netlink). In --netlink mode acpid also opens every input
+  # device with a key in its table, keyboards included. Nothing here uses
+  # those events, so deny all of /dev/input: the opens fail with EPERM and
+  # acpid skips them.
+  systemd.services.acpid.serviceConfig.DevicePolicy = "closed";
 
   # Don't suspend on a closed lid while on AC. signi runs lid-closed and
   # docked; logind only ignores the lid while it sees an external display,
