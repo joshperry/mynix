@@ -303,7 +303,15 @@
       # Anti-spam restrictions
       smtpd_helo_required = "yes";
       smtpd_helo_restrictions = "permit_sasl_authenticated, reject_non_fqdn_hostname, reject_invalid_hostname";
-      smtpd_sender_restrictions = "reject_non_fqdn_sender, reject_unknown_sender_domain";
+      # DMARC reporters don't always send from a resolvable domain (Cisco
+      # IronPort uses MAILER-DAEMON@esaN.<customer>.iphmx.com, which has no
+      # A/MX), so the report addresses skip the sender checks. couchmail drops
+      # anything there that isn't a report for one of our domains.
+      smtpd_sender_restrictions = lib.concatStringsSep ", " [
+        "check_recipient_access inline:{ ${lib.concatMapStringsSep ", " (a: "${a}=OK") config.services.couchmail.dmarc.addresses} }"
+        "reject_non_fqdn_sender"
+        "reject_unknown_sender_domain"
+      ];
       smtpd_relay_restrictions = "permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination";
       smtpd_recipient_restrictions = lib.concatStringsSep ", " [
         "permit_mynetworks"
