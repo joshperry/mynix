@@ -485,6 +485,12 @@
     '';
   };
 
+  # The module passes --virtual-config-dir, but spamd only honours it with
+  # --nouser-config; without that it looks for a unix user "josh@6bit.com",
+  # fails, and never opens the per-mailbox Bayes db. Same command plus -x.
+  systemd.services.spamd.serviceConfig.ExecStart = lib.mkForce
+    "+${pkgs.spamassassin}/bin/spamd --nouser-config --username=spamd --groupname=spamd --virtual-config-dir=%S/spamassassin/user-%u --allow-tell --pidfile=/run/spamd.pid";
+
   # Recursive resolver for SpamAssassin only. acme-dns holds *:53, and
   # resolv.conf can't name a port, so the system resolver stays Linode's.
   services.unbound = {
