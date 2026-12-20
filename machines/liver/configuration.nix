@@ -5,21 +5,45 @@ let
   # postmaster alias before couchmail took dmarc@) to a scratch dir and runs
   # couchmail-ctl import-dmarc on it as the couchmail user. No arguments; ada
   # may run it through sudo. Remove with its sudo rule once it has run.
+  # One node process: reads the first 16K of each message (gunzipping what
+  # dovecot compressed) and copies those whose Subject looks like a report.
+  dmarcBackfillFilter = pkgs.writeText "dmarc-backfill-filter.js" ''
+    const fs = require('fs'), path = require('path'), zlib = require('zlib')
+    const [root, out] = process.argv.slice(2)
+    const subject = /^Subject:.*(report.domain|dmarc)/im
+    let scanned = 0, found = 0
+    function head(file) {
+      const fd = fs.openSync(file, 'r')
+      const buf = Buffer.alloc(16384)
+      const n = fs.readSync(fd, buf, 0, buf.length, 0)
+      fs.closeSync(fd)
+      let data = buf.subarray(0, n)
+      if (data[0] === 0x1f && data[1] === 0x8b) {
+        try { data = zlib.gunzipSync(data, { finishFlush: zlib.constants.Z_SYNC_FLUSH }) } catch { return "" }
+      }
+      const text = data.toString('latin1')
+      const end = text.search(/\r?\n\r?\n/)
+      return (end < 0 ? text : text.slice(0, end)).replace(/\r?\n[ \t]+/g, ' ')
+    }
+    function walk(dir) {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name)
+        if (e.isDirectory()) walk(p)
+        else if (e.isFile() && /^(cur|new)$/.test(path.basename(dir))) {
+          scanned++
+          if (subject.test(head(p))) fs.copyFileSync(p, path.join(out, String(found++)))
+        }
+      }
+    }
+    walk(root)
+    console.log(`scanned ''${scanned} message(s), found ''${found} candidate(s)`)
+  '';
   dmarcBackfill = pkgs.writeShellScript "couchmail-dmarc-backfill" ''
     set -euo pipefail
-    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.findutils pkgs.gzip pkgs.gnugrep pkgs.util-linux ]}
-    maildir=/var/spool/mail/vhosts/6bit.com/josh/.maildir
+    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.util-linux ]}
     work=$(mktemp -d /tmp/dmarc-backfill.XXXXXX)
     trap 'rm -rf "$work"' EXIT
-    n=0
-    while IFS= read -r -d "" f; do
-      # Reporters follow RFC 7489's "Report Domain: ..." subject (stored files may be gzipped)
-      if zgrep -qisE '^Subject:.*(report.domain|dmarc)' "$f"; then
-        cp "$f" "$work/$n"
-        n=$((n + 1))
-      fi
-    done < <(find "$maildir" -type f \( -path '*/cur/*' -o -path '*/new/*' \) -print0)
-    echo "found $n candidate message(s)"
+    ${pkgs.nodejs}/bin/node ${dmarcBackfillFilter} /var/spool/mail/vhosts/6bit.com/josh/.maildir "$work"
     chown -R couchmail: "$work"
     chmod 700 "$work"
     runuser -u couchmail -- /run/current-system/sw/bin/couchmail-ctl import-dmarc "$work"
