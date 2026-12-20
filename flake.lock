@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797728183,
-        "narHash": "sha256-JWMw6IiWzoL403eklQpVSl/8Oa1PQ+2s6DCiNN6tKyQ=",
+        "lastModified": 1797800249,
+        "narHash": "sha256-jlA0M0I1H7zC9G76oRYsHwH5y73XlLulXu4wnoxQJvQ=",
         "owner": "joshperry",
         "repo": "couchmail",
-        "rev": "372c67de975e3bf831acae8beabd818d4d297ff8",
+        "rev": "02da473c88b5144b264ca4ba6de5f98574cc8f9f",
         "type": "github"
       },
       "original": {
