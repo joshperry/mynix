@@ -1,5 +1,30 @@
 { config, pkgs, lib, ... }:
 
+let
+  # TEMP: copies the DMARC reports in josh's mailbox (delivered there via the
+  # postmaster alias before couchmail took dmarc@) to a scratch dir and runs
+  # couchmail-ctl import-dmarc on it as the couchmail user. No arguments; ada
+  # may run it through sudo. Remove with its sudo rule once it has run.
+  dmarcBackfill = pkgs.writeShellScript "couchmail-dmarc-backfill" ''
+    set -euo pipefail
+    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.findutils pkgs.gzip pkgs.gnugrep pkgs.util-linux ]}
+    maildir=/var/spool/mail/vhosts/6bit.com/josh/.maildir
+    work=$(mktemp -d /tmp/dmarc-backfill.XXXXXX)
+    trap 'rm -rf "$work"' EXIT
+    n=0
+    while IFS= read -r -d "" f; do
+      # Reporters follow RFC 7489's "Report Domain: ..." subject (stored files may be gzipped)
+      if zgrep -qisE '^Subject:.*(report.domain|dmarc)' "$f"; then
+        cp "$f" "$work/$n"
+        n=$((n + 1))
+      fi
+    done < <(find "$maildir" -type f \( -path '*/cur/*' -o -path '*/new/*' \) -print0)
+    echo "found $n candidate message(s)"
+    chown -R couchmail: "$work"
+    chmod 700 "$work"
+    runuser -u couchmail -- /run/current-system/sw/bin/couchmail-ctl import-dmarc "$work"
+  '';
+in
 {
   imports = [
     ./hardware-configuration.nix
@@ -104,6 +129,8 @@
     commands = [
       { command = "/nix/store/*/bin/switch-to-configuration"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/nix-env"; options = [ "NOPASSWD" ]; }
+      # TEMP: one-time backfill of DMARC reports from josh's mailbox; remove once run
+      { command = "${dmarcBackfill}"; options = [ "NOPASSWD" ]; }
     ];
   }];
 
@@ -473,6 +500,13 @@
     enable = true;
     domain = "6bit.com";
     oauth2ClientSecretFile = config.sops.secrets."couchmail/oauth-client-secret".path;
+    # _dmarc.6bit.com rua=mailto:dmarc@6bit.com; reports go to the bridge, not a mailbox
+    dmarc = {
+      enable = true;
+      # liver is the only host that sends 6bit.com mail
+      authorizedSources = [ "66.228.49.9" "2600:3c00::f03c:91ff:fe69:350" ];
+      alertAddress = "josh@6bit.com";
+    };
     nginx = {
       enable = true;
       virtualHost = "6bit.com";
