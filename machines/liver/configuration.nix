@@ -474,7 +474,83 @@
   ];
 
   # ── SpamAssassin ──────────────────────────────────────────────
-  services.spamassassin.enable = true;
+  services.spamassassin = {
+    enable = true;
+    # URIBL and other DNS blocklists refuse queries from big shared resolvers
+    # like Linode's (URIBL_BLOCKED on every message), so SpamAssassin asks
+    # the local unbound below instead.
+    config = ''
+      dns_server 127.0.0.1:5335
+      dns_server [::1]:5335
+    '';
+  };
+
+  # Recursive resolver for SpamAssassin only. acme-dns holds *:53, and
+  # resolv.conf can't name a port, so the system resolver stays Linode's.
+  services.unbound = {
+    enable = true;
+    resolveLocalQueries = false;
+    settings.server = {
+      interface = [ "127.0.0.1" "::1" ];
+      port = 5335;
+      access-control = [ "127.0.0.0/8 allow" "::1/128 allow" ];
+    };
+  };
+
+  # Nightly Bayes training, ported from the pre-NixOS
+  # /etc/mail/sa-virtual-user-learn.sh: learn spam from each mailbox's .Spam
+  # folder and ham from .Ham. postfix runs spamc -u user@domain, and spamd's
+  # --virtual-config-dir (set by the NixOS module) keeps that user's Bayes db
+  # in /var/lib/spamassassin/user-<user@domain>; train into the same place.
+  # Dovecot stores messages gzipped, so they're unpacked for sa-learn first.
+  # sa-learn skips messages it has already learned.
+  systemd.services.sa-learn-mailboxes = {
+    description = "Train per-mailbox SpamAssassin Bayes databases";
+    after = [ "spamd.service" ];
+    path = with pkgs; [ spamassassin gzip findutils coreutils util-linux gnugrep ];
+    serviceConfig = {
+      Type = "oneshot";
+      PrivateTmp = true;
+      Nice = 10;
+      IOSchedulingClass = "idle";
+    };
+    script = ''
+      set -euo pipefail
+      for userdir in /var/spool/mail/vhosts/*/*; do
+        [ -d "$userdir/.maildir" ] || continue
+        user=''${userdir##*/}
+        domain=''${userdir%/*}; domain=''${domain##*/}
+        db=/var/lib/spamassassin/user-$user@$domain
+        learned=0
+        for kind in spam ham; do
+          case $kind in spam) folder=.Spam ;; ham) folder=.Ham ;; esac
+          dir=$userdir/.maildir/$folder
+          [ -d "$dir" ] || continue
+          work=$(mktemp -d)
+          find "$dir" -type f \( -path "*/cur/*" -o -path "*/new/*" \) -print0 |
+            while IFS= read -r -d "" f; do zcat -f "$f" > "$work/''${f##*/}"; done
+          echo "$user@$domain: $(ls "$work" | wc -l) message(s) in $folder"
+          install -d -o spamd -g spamd -m 0700 "$db"
+          chown -R spamd:spamd "$work"
+          runuser -u spamd -- sa-learn --"$kind" --no-sync --dbpath "$db/bayes" "$work"
+          rm -rf "$work"
+          learned=1
+        done
+        if [ "$learned" = 1 ]; then
+          runuser -u spamd -- sa-learn --sync --dbpath "$db/bayes"
+          runuser -u spamd -- sa-learn --dump magic --dbpath "$db/bayes" | grep -E "nspam|nham" || true
+        fi
+      done
+    '';
+  };
+  systemd.timers.sa-learn-mailboxes = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "03:00";   # ahead of the 04:00 auto-upgrade
+      OnActiveSec = "5min";   # and once shortly after this is first deployed
+      Persistent = true;
+    };
+  };
 
   # ── Couchmail (mail bridge + web UI, SQLite) ──────────────────
   services.couchmail = {
