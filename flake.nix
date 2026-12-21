@@ -361,9 +361,15 @@
               [[ "''${choice,,}" == y* ]] || { unlink "$link"; exit 1; }
             fi
 
+            # test only activates, like nixos-rebuild test: setting the system
+            # profile would make it the generation the next bootloader install
+            # boots and rollbacks start from.
+            setprofile=
+            [[ "$action" != test ]] && setprofile="sudo /run/current-system/sw/bin/nix-env -p /nix/var/nix/profiles/system --set $system && "
+
             # One session, so a password-prompting sudo asks once
             tty=(); [[ -t 0 ]] && tty=(-t)
-            ssh "''${tty[@]}" "$target" "sudo /run/current-system/sw/bin/nix-env -p /nix/var/nix/profiles/system --set $system && sudo $system/bin/switch-to-configuration $action"
+            ssh "''${tty[@]}" "$target" "$setprofile""sudo $system/bin/switch-to-configuration $action"
             unlink "$link"
           '')
           #def.updatesys
