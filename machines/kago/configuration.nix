@@ -11,6 +11,7 @@
     ./notify.nix
     ./webdav.nix
     ./filmroll.nix
+    ./camtls.nix  # TEMP
     ../../profiles/server.nix
   ];
 
