@@ -87,8 +87,10 @@ in
     {
       # Resilio against an empty folder would push the "deletions" to peers.
       docker-sync.unitConfig.ConditionPathIsDirectory = "${resilio}/config";
-      # btrbk does not create its snapshot_dir.
-      btrbk-data.preStart = "${pkgs.coreutils}/bin/mkdir -p ${data}/.snapshots/btrbk";
+      # btrbk does not create its snapshot_dir; it runs as the btrbk user, so
+      # make it as root ("+").
+      btrbk-data.serviceConfig.ExecStartPre =
+        "+${pkgs.coreutils}/bin/mkdir -p ${data}/.snapshots/btrbk";
     }
   ];
 
