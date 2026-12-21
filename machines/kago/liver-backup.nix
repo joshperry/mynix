@@ -12,12 +12,16 @@ in
   # Its public half is in liver's services.btrbk.sshAccess.
   systemd.services.btrbk-liver-key = {
     wantedBy = [ "multi-user.target" ];
-    unitConfig.ConditionPathExists = "!${key}";
     serviceConfig = {
       Type = "oneshot";
       User = "btrbk";
       Group = "btrbk";
-      ExecStart = "${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N '' -C btrbk@kago -f ${key}";
     };
+    # Logs the public key (journalctl -u btrbk-liver-key), since btrbk's home
+    # is private.
+    script = ''
+      [ -e ${key} ] || ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" -C btrbk@kago -f ${key}
+      cat ${key}.pub
+    '';
   };
 }
