@@ -16,7 +16,7 @@
 #   2. migrated = true: deploy; the binds now come from the volume. Then
 #      `sudo liver-data-migrate start` if anything is still stopped.
 let
-  migrated = false;
+  migrated = true;
 
   volume = "/dev/disk/by-id/scsi-0Linode_Volume_liver-data";
   data = "/srv/data";
