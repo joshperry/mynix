@@ -61,14 +61,17 @@ let
 
   migrate = pkgs.writeShellApplication {
     name = "liver-data-migrate";
-    runtimeInputs = with pkgs; [ coreutils util-linux systemd docker ];
+    runtimeInputs = with pkgs; [ coreutils util-linux systemd docker btrfs-progs gawk ];
     text = ''
       mountpoint -q ${data} || { echo "${data} is not mounted" >&2; exit 1; }
       if [ -e ${marker} ] && [ "''${1:-}" != start ]; then
         echo "already migrated (${marker} exists)" >&2; exit 1
       fi
 
-      copy() { # src dst
+      copy() { # src dst (under ${data}; its top-level dir is a subvolume)
+        local rel=''${2#${data}/}
+        local top=${data}/''${rel%%/*}
+        [ -e "$top" ] || btrfs subvolume create "$top"
         mkdir -p "$2"
         echo ">> $1 -> $2"
         ${rsync} --delete "$1/" "$2/"
@@ -100,6 +103,12 @@ let
             if mountpoint -q "$m"; then umount "$m"; fi
           done
           touch ${marker}
+          # Read-only baseline of every subvolume as of the cutover.
+          mkdir -p ${data}/.snapshots
+          for sv in $(btrfs subvolume list -o ${data} | awk '{print $NF}'); do
+            case "$sv" in .snapshots/*) continue ;; esac
+            btrfs subvolume snapshot -r "${data}/$sv" "${data}/.snapshots/$sv.cutover"
+          done
           echo "cutover done; deploy with migrated = true, then: liver-data-migrate start"
           ;;
         start)
@@ -119,13 +128,16 @@ in
     {
       ${data} = {
         device = volume;
-        fsType = "ext4";
+        # btrfs for snapshots (and send/receive backups to kago, also btrfs).
+        # Each top-level data dir is its own subvolume so it can be
+        # snapshotted on its own.
+        fsType = "btrfs";
         # A fresh Linode volume is blank; systemd-makefs formats it only when
         # it carries no filesystem.
         autoFormat = true;
         # Keep booting (and sshd up) if the volume fails to attach; dataUnits
         # won't start without it.
-        options = [ "nofail" "noatime" ];
+        options = [ "nofail" "noatime" "compress=zstd" ];
       };
     }
 
