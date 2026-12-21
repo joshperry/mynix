@@ -20,11 +20,6 @@
 
   swapDevices = [ { device = "/dev/sdb"; } ];
 
-  fileSystems."/mnt/old" = {
-    device = "/dev/sdc";
-    fsType = "ext4";
-  };
-
   # Linode DHCP netconf with fixed eth0 name
   networking.usePredictableInterfaceNames = false;
   networking.useDHCP = lib.mkDefault false;
