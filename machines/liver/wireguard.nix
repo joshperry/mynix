@@ -10,6 +10,8 @@
     listenPort = 51820;
     privateKeyFile = "/var/lib/wireguard/wg0.key";
     generatePrivateKeyFile = true;
+    # Public key, readable without root, for configuring the other side.
+    postSetup = "wg show wg0 public-key > /var/lib/wireguard/wg0.pub";
     peers = [ ];
   };
 

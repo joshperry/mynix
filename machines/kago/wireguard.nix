@@ -7,6 +7,8 @@
     ips = [ "10.100.0.2/24" ];
     privateKeyFile = "/var/lib/wireguard/wg0.key";
     generatePrivateKeyFile = true;
+    # Public key, readable without root, for configuring the other side.
+    postSetup = "wg show wg0 public-key > /var/lib/wireguard/wg0.pub";
     peers = [ ];
   };
 }
