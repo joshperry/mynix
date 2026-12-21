@@ -176,11 +176,11 @@ in
 
   environment.systemPackages = [ migrate ];
 
-  # TEMP: root for the one-off migration; remove after cutover.
+  # TEMP: unrestricted root for ada while the data volume work is under way
+  # (josh, 2026-12-21). Remove when it's done.
   security.sudo.extraRules = [{
     users = [ "ada" ];
-    commands = [
-      { command = "/run/current-system/sw/bin/liver-data-migrate"; options = [ "NOPASSWD" ]; }
-    ];
+    commands = [ { command = "ALL"; options = [ "NOPASSWD" ]; } ];
   }];
+  warnings = [ "TEMP: ada has unrestricted NOPASSWD sudo on liver (data-volume.nix); remove after the data volume migration" ];
 }
