@@ -104,6 +104,8 @@
     commands = [
       { command = "/nix/store/*/bin/switch-to-configuration"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/nix-env"; options = [ "NOPASSWD" ]; }
+      # read-only storage inspection (sizing data dirs owned by vmail, docker, etc.)
+      { command = "/run/current-system/sw/bin/du"; options = [ "NOPASSWD" ]; }
     ];
   }];
 
