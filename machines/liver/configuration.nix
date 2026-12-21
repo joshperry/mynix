@@ -3,6 +3,7 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ./data-volume.nix
     ../../profiles/server.nix
   ];
 
@@ -51,11 +52,28 @@
     allowReboot = true;
   };
 
-  # GC old system generations (keep last 2) to prevent /nix filling the disk
+  # Keep the OS disk lean: data lives on the data volume (data-volume.nix),
+  # so the store and journal are the only things that grow here.
   nix.gc = {
     automatic = true;
+    dates = "daily";
+    options = "--delete-older-than 7d";
+  };
+  nix.optimise.automatic = true;
+  # GC during builds when the disk gets tight (autoUpgrade builds daily).
+  nix.settings.min-free = 3 * 1024 * 1024 * 1024;
+  nix.settings.max-free = 8 * 1024 * 1024 * 1024;
+  boot.loader.grub.configurationLimit = 5;
+
+  services.journald.settings.Journal = {
+    SystemMaxUse = "300M";
+    MaxRetentionSec = "1month";
+  };
+
+  # Drop dangling images left behind by container image bumps.
+  virtualisation.docker.autoPrune = {
+    enable = true;
     dates = "weekly";
-    options = "--delete-older-than 30d";
   };
 
   networking.hostName = "liver";
@@ -125,38 +143,6 @@
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
     };
-  };
-
-  # ── Bind mounts (old Gentoo disk at /mnt/old) ────────────────
-  fileSystems."/var/spool/mail/vhosts" = {
-    device = "/mnt/old/var/spool/mail/vhosts";
-    depends = [ "/mnt/old" ];
-    fsType = "none";
-    options = [ "bind" ];
-  };
-  fileSystems."/var/lib/couchdb" = {
-    device = "/mnt/old/var/lib/couchdb";
-    depends = [ "/mnt/old" ];
-    fsType = "none";
-    options = [ "bind" ];
-  };
-  fileSystems."/var/lib/ghost" = {
-    device = "/mnt/old/home/josh/dockstacks/curiouslynerdy/ghost/content";
-    depends = [ "/mnt/old" ];
-    fsType = "none";
-    options = [ "bind" ];
-  };
-  fileSystems."/var/www/6bit.com" = {
-    device = "/mnt/old/var/www/6bit.com";
-    depends = [ "/mnt/old" ];
-    fsType = "none";
-    options = [ "bind" "ro" ];
-  };
-  fileSystems."/var/www/spub" = {
-    device = "/mnt/old/var/lib/docker/volumes/sync_sync_storage/_data/folders/public";
-    depends = [ "/mnt/old" ];
-    fsType = "none";
-    options = [ "bind" "ro" ];
   };
 
   # ── ACME / Let's Encrypt ──────────────────────────────────────
