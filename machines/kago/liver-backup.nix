@@ -24,4 +24,36 @@ in
       cat ${key}.pub
     '';
   };
+
+  # liver's host key at its tunnel address (also nix-pinned on signi).
+  programs.ssh.knownHosts.liver-wg = {
+    hostNames = [ "10.100.0.1" ];
+    publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOyRuKkv7YgbRHUs9X5OFYxIbxklXYuOqUT4/bBP0Wm4";
+  };
+
+  # btrbk does not create its target.
+  systemd.tmpfiles.rules = [ "d /mnt/md0/@backup/liver 0755 root root -" ];
+
+  services.btrbk.instances.liver = {
+    # liver snapshots on the hour.
+    onCalendar = "*:15";
+    settings = {
+      ssh_identity = key;
+      ssh_user = "btrbk";
+      # liver makes and expires its own snapshots; kago only copies them.
+      snapshot_create = "no";
+      snapshot_preserve_min = "all";
+      target_preserve_min = "no";
+      target_preserve = "14d 8w 12m";
+      volume."ssh://10.100.0.1/srv/data" = {
+        snapshot_dir = ".snapshots/btrbk";
+        target = "/mnt/md0/@backup/liver";
+        subvolume = {
+          mail = { }; ghost = { }; www = { }; couchmail = { }; prosody = { };
+          spamassassin = { }; acme = { }; acme-dns = { }; resilio = { };
+          archive = { };
+        };
+      };
+    };
+  };
 }

@@ -8,7 +8,8 @@
 # service already uses, so no service configuration changes.
 #
 # Each top-level directory on the volume is a btrfs subvolume. btrbk keeps
-# hourly/daily/weekly read-only snapshots of them in /srv/data/.snapshots/btrbk.
+# hourly/daily/weekly read-only snapshots of them in /srv/data/.snapshots/btrbk,
+# and kago pulls those over WireGuard into its own data volume.
 #
 # Migrated here from the old Gentoo disk and the OS disk on 2026-12-21
 # (mynix 2d02e38); the cutover baselines are in /srv/data/.snapshots/*.cutover.
@@ -107,6 +108,18 @@ in
       };
     };
   };
+
+  # kago pulls the snapshots over WireGuard (machines/kago/liver-backup.nix):
+  # list and send only, it cannot create or delete anything here.
+  services.btrbk.sshAccess = [{
+    key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBCwZ4CZ50Rc4a4fGNXc/vY7bDFZ7MngaXxXpDexHWGf btrbk@kago";
+    roles = [ "info" "send" ];
+  }];
+  # ...and only from kago's tunnel address.
+  services.openssh.extraConfig = ''
+    Match User btrbk Address *,!10.100.0.2
+      PubkeyAuthentication no
+  '';
 
   # TEMP: unrestricted root for ada while the data volume work is under way
   # (josh, 2026-12-21). Remove when it's done.
