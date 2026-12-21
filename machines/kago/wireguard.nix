@@ -9,6 +9,18 @@
     generatePrivateKeyFile = true;
     # Public key, readable without root, for configuring the other side.
     postSetup = "wg show wg0 public-key > /var/lib/wireguard/wg0.pub";
-    peers = [ ];
+    peers = [
+      {
+        name = "liver";
+        publicKey = "jk3916leD4HRLbdGcQBQLePNP0ytHKsLr/r2JqnGL1g=";
+        allowedIPs = [ "10.100.0.1/32" ];
+        endpoint = "6bit.com:51820";
+        # Re-resolve if the first lookup at boot fails or liver's address
+        # changes.
+        dynamicEndpointRefreshSeconds = 300;
+        # Hold the CGNAT mapping open so liver can always reach back.
+        persistentKeepalive = 25;
+      }
+    ];
   };
 }

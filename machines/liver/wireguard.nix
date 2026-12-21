@@ -12,7 +12,13 @@
     generatePrivateKeyFile = true;
     # Public key, readable without root, for configuring the other side.
     postSetup = "wg show wg0 public-key > /var/lib/wireguard/wg0.pub";
-    peers = [ ];
+    peers = [
+      {
+        name = "kago";
+        publicKey = "Bv+6FIoSdaP2+uEW19z8G44Z5VNWV0whWIdZCh4BaEk=";
+        allowedIPs = [ "10.100.0.2/32" ];
+      }
+    ];
   };
 
   networking.firewall.allowedUDPPorts = [ 51820 ];
