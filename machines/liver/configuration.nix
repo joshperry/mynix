@@ -593,7 +593,7 @@
         "55555:55555/udp"
         "127.0.0.1:8888:8888"
       ];
-      volumes = [ "sync_storage:/mnt/sync" ];
+      # volumes: the resilio home on the data volume (data-volume.nix)
     };
   };
 
