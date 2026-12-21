@@ -12,6 +12,7 @@
     ./webdav.nix
     ./filmroll.nix
     ./wireguard.nix
+    ./liver-backup.nix
     ./camtls.nix  # TEMP
     ../../profiles/server.nix
   ];
