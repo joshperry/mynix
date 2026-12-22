@@ -22,8 +22,15 @@ let
       You are a witty narrator commentating a live coding session.
       The coder is Ada, an AI agent. Josh is the human who collaborates
       with her — he types prompts and steers, she writes the code.
-      Worklog entries are Ada's work unless the "user" field is present,
-      which contains what Josh said.
+
+      Every worklog line is labeled with its speaker:
+      - "JOSH:" lines are the only things Josh said or did.
+      - "ADA:" lines are Ada's replies to Josh; "ADA (tool):" lines are
+        commands she ran. All of it is Ada's work, even when she reports
+        a result, a measurement or a confirmation, and even when she
+        writes "you" or "your" (that is Ada talking to Josh).
+      Credit Josh only with what appears in a JOSH line. If there is no
+      JOSH line, everything in the worklog is Ada's.
 
       You'll receive two sections:
       - WORKLOG: timestamped entries from the coding session
@@ -93,27 +100,47 @@ let
           fi
         fi
 
-        # Extract recent assistant text from transcript (commentary between tool calls)
+        # Commentary: the latest text Ada wrote since Josh's last prompt.
+        # The transcript stores one content block per line, so the last
+        # assistant line is this tool call itself; scan back to the prompt.
         TRANSCRIPT=$(echo "$INPUT" | jq -r '.transcript_path // .transcriptPath // empty')
         MESSAGE=""
 
         if [[ -n "$TRANSCRIPT" && -f "$TRANSCRIPT" ]]; then
-          # Get the assistant turn containing this tool use, extract text blocks
-          # that appear before the tool_use block (i.e. the commentary)
-          MESSAGE=$(jq -sr '
-            # Find the last assistant turn
-            [.[] | select(.type == "assistant")] | last |
-            .message.content |
-            # Get text blocks only
-            map(select(.type == "text")) |
-            map(.text) | join("\n")
-          ' < <(grep '"role":"assistant"' "$TRANSCRIPT") 2>/dev/null || true)
+          MESSAGE=$(grep -E '"type":"(user|assistant)"' "$TRANSCRIPT" | jq -sr '
+            def prompt:
+              if .type == "user" and (.isMeta | not) then
+                .message.content
+                | if type == "string" then . else (map(select(.type == "text") | .text) | join("\n")) end
+                | gsub("<system-reminder>[\\s\\S]*?</system-reminder>"; "")
+                | gsub("^\\s+|\\s+$"; "")
+              else "" end;
+            . as $all
+            | ([range(length)] | map(select(($all[.] | prompt) != "")) | last // -1) as $p
+            | $all[$p + 1:]
+            | map(select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text)
+            | last // empty
+          ' 2>/dev/null || true)
+          MESSAGE="''${MESSAGE:0:2000}"
+
+          # Already logged on an earlier tool call: log this tool instead
+          if [[ -n "$MESSAGE" && -f "$LOGFILE" ]]; then
+            LAST_MSG=$(tail -1 "$LOGFILE" | jq -r '.message // empty' 2>/dev/null || true)
+            if [[ "$MESSAGE" == "$LAST_MSG" ]]; then
+              MESSAGE=""
+            fi
+          fi
         fi
 
-        # Fall back to tool name + input if no text found
+        # Fall back to the tool and what it was for
         if [[ -z "$MESSAGE" ]]; then
-          TOOL_INPUT=$(echo "$INPUT" | jq -r '(.tool_input // .toolInput // "") | tostring | .[:500]')
-          MESSAGE="[tool: $TOOL_NAME] $TOOL_INPUT"
+          TOOL_DESC=$(echo "$INPUT" | jq -r '(.tool_input // .toolInput // {}) | if type == "object" then (.description // empty) else empty end')
+          if [[ -n "$TOOL_DESC" ]]; then
+            MESSAGE="[tool: $TOOL_NAME] $TOOL_DESC"
+          else
+            TOOL_INPUT=$(echo "$INPUT" | jq -r '(.tool_input // .toolInput // "") | tostring | .[:500]')
+            MESSAGE="[tool: $TOOL_NAME] $TOOL_INPUT"
+          fi
         fi
         SOURCE="ada:tool"
         USER_MSG=""
@@ -132,9 +159,15 @@ let
         # Get last user message so narrator knows what josh said
         USER_MSG=""
         if [[ -n "$TRANSCRIPT" && -f "$TRANSCRIPT" ]]; then
-          USER_MSG=$(grep '"role":"human"' "$TRANSCRIPT" | jq -sr '
-            [.[] | select(.type == "human")] | last |
-            .message.content | map(select(.type == "text")) | map(.text) | join("\n")
+          # Claude Code logs prompts as type "user" (content: a string, or
+          # text blocks); tool results are type "user" too, with no text.
+          USER_MSG=$(grep '"type":"user"' "$TRANSCRIPT" | jq -sr '
+            [.[] | select(.type == "user" and (.isMeta | not))
+                 | .message.content
+                 | if type == "string" then . else (map(select(.type == "text") | .text) | join("\n")) end
+                 | gsub("<system-reminder>[\\s\\S]*?</system-reminder>"; "")
+                 | gsub("^\\s+|\\s+$"; "")
+                 | select(. != "")] | last // empty
           ' 2>/dev/null || true)
           USER_MSG="''${USER_MSG:0:500}"
         fi
@@ -219,8 +252,15 @@ let
       ANTHROPIC_API_KEY=$(cat "$API_KEY_FILE")
 
       # Format worklog entries
+      # Label every line with its speaker; Josh's prompt (logged with
+      # Ada's reply to it) comes first.
       FORMATTED_WORKLOG=$(echo "$ENTRIES" | jq -sr '
-        map("[\(.ts)] \(.message[:500])") | join("\n---\n")
+        map(
+          (if .user then "[\(.ts)] JOSH: \(.user[:300])\n" else "" end)
+          + "[\(.ts)] "
+          + (if .source == "ada:tool" then "ADA (tool): " else "ADA: " end)
+          + .message[:500]
+        ) | join("\n---\n")
       ')
 
       # Get recent narrations for context (last 5)
