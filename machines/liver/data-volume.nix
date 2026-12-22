@@ -31,6 +31,10 @@ let
     "/var/lib/spamassassin".src = "spamassassin";
     "/var/lib/acme".src = "acme";
     "/var/lib/private/acme-dns".src = "acme-dns";
+    "/var/lib/immich".src = "immich";
+    # nodatacow (chattr +C on the subvolume): postgres rewrites pages in
+    # place, which fragments badly under CoW. btrbk snapshots still work.
+    "/var/lib/postgresql".src = "postgresql";
   };
 
   # Resilio's home (peer identity, license, share DBs, folders/).
@@ -40,7 +44,7 @@ let
   # Gentoo-era data (dockstacks, gentoo-db).
   subvolumes = [
     "mail" "ghost" "www" "couchmail" "prosody" "spamassassin" "acme"
-    "acme-dns" "resilio" "archive"
+    "acme-dns" "resilio" "archive" "immich" "postgresql"
   ];
 
   # Units that read or write the volume.
@@ -49,6 +53,7 @@ let
     "sa-update" "acme-dns" "acme-setup" "acme-6bit.com" "acme-curiouslynerdy.com"
     "acme-order-renew-6bit.com" "acme-order-renew-curiouslynerdy.com"
     "nginx" "docker-ghost" "docker-sync" "btrbk-data"
+    "postgresql" "postgresql-setup" "immich-server" "immich-machine-learning"
   ];
 in
 {

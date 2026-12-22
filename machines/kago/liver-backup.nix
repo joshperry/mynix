@@ -50,6 +50,7 @@ in
         target = "/mnt/md0/@backup/liver";
         subvolume = {
           mail = { }; ghost = { }; www = { }; couchmail = { }; prosody = { };
+          immich = { }; postgresql = { };
           spamassassin = { }; acme = { }; acme-dns = { }; resilio = { };
           archive = { };
         };

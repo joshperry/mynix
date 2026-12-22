@@ -5,6 +5,7 @@
     ./hardware-configuration.nix
     ./data-volume.nix
     ./wireguard.nix
+    ./immich.nix
     ../../profiles/server.nix
   ];
 
