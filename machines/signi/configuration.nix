@@ -492,6 +492,26 @@ in {
   # capsule fits. The builder prunes before copying, so the switch only needs
   # room for the new generation.
   boot.loader.systemd-boot.configurationLimit = 3;
+
+  # The stock microcode-intel blob carries every Intel CPU (~16M), and each
+  # initrd (two per generation) prepends it. Keep only this CPU's entry: Core
+  # Ultra 9 185H, CPUID signature 0xa06a4 (family 6, model 0xaa, stepping 4).
+  # A new CPU here (board swap) needs this signature updated, or the early
+  # update silently does nothing. The check below catches a filter that
+  # matched nothing or never applied.
+  hardware.cpu.intel.microcodePackage = pkgs.microcode-intel.overrideAttrs (old: {
+    installPhase = builtins.replaceStrings
+      [ "-w kernel/x86/microcode/GenuineIntel.bin" ]
+      [ "-s 0xa06a4 -w kernel/x86/microcode/GenuineIntel.bin" ]
+      old.installPhase;
+    postInstall = (old.postInstall or "") + ''
+      size=$(stat -c %s kernel/x86/microcode/GenuineIntel.bin)
+      if (( size == 0 || size > 2 * 1024 * 1024 )); then
+        echo "microcode-intel: filtered blob is $size bytes; signature filter broken" >&2
+        exit 1
+      fi
+    '';
+  });
   boot.loader.efi.canTouchEfiVariables = true;
   # systemd initrd (needed by nuketown's subvol rollback service) is the only
   # initrd since 26.11; the boot.initrd.systemd.enable option was removed.
