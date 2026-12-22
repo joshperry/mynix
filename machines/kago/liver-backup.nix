@@ -44,7 +44,9 @@ in
       snapshot_create = "no";
       snapshot_preserve_min = "all";
       target_preserve_min = "no";
-      target_preserve = "14d 8w 12m";
+      # btrbk only transfers snapshots the target policy keeps, so the hourly
+      # level is what keeps kago within an hour of liver.
+      target_preserve = "24h 14d 8w 12m";
       volume."ssh://10.100.0.1/srv/data" = {
         snapshot_dir = ".snapshots/btrbk";
         target = "/mnt/md0/@backup/liver";
