@@ -487,7 +487,11 @@ in {
   # nvidia-primary specialisation entry (~100M/gen). 10 overfills it and a
   # kernel bump then fails bootloader install ("No space left on device"), so
   # cap generations low enough that the ESP can't fill during a switch.
-  boot.loader.systemd-boot.configurationLimit = 5;
+  # The limit counts generations, but the worst case is every one carrying a
+  # different kernel: 5 x ~118M overfills the ESP; 3 (~354M) plus the fwupd
+  # capsule fits. The builder prunes before copying, so the switch only needs
+  # room for the new generation.
+  boot.loader.systemd-boot.configurationLimit = 3;
   boot.loader.efi.canTouchEfiVariables = true;
   # systemd initrd (needed by nuketown's subvol rollback service) is the only
   # initrd since 26.11; the boot.initrd.systemd.enable option was removed.
