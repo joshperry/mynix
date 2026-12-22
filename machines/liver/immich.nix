@@ -6,7 +6,8 @@
 # mounts from subvolumes on the data volume (data-volume.nix), so btrbk
 # snapshots them and kago pulls them.
 #
-# Liver has 4G of RAM and 2 vCPUs and also runs mail. The immich slice is
+# Liver has 8G of RAM and 4 vCPUs (resized from 4G/2 on 2026-12-21, when an
+# upload thrashed it) and also runs mail. The immich slice is
 # capped so a busy import or the ML models get throttled and, at worst,
 # OOM-killed inside the slice instead of taking postfix/dovecot with them.
 {
@@ -25,8 +26,8 @@
   services.postgresql.package = pkgs.postgresql_17;
 
   systemd.slices.system-immich.sliceConfig = {
-    MemoryHigh = "1800M";
-    MemoryMax = "2200M";
+    MemoryHigh = "3500M";
+    MemoryMax = "4G";
     CPUWeight = 50;
     IOWeight = 50;
   };

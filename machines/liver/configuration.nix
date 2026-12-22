@@ -54,12 +54,12 @@
     allowReboot = true;
   };
 
-  # Compressed swap in RAM. Liver has 4G and immich (immich.nix) takes up to
-  # ~2G, so nix evaluating liver's own config (deploys, autoUpgrade) got
-  # OOM-killed with only the 256M swap partition.
+  # Compressed swap in RAM, for idle pages (immich at rest, spamd children)
+  # when an import and a nix build overlap. Added when liver had 4G and a
+  # nix eval got OOM-killed next to immich (immich.nix).
   zramSwap = {
     enable = true;
-    memoryPercent = 50;
+    memoryPercent = 25;
   };
 
   # Keep the OS disk lean: data lives on the data volume (data-volume.nix),
