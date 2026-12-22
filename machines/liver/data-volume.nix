@@ -125,12 +125,4 @@ in
     Match User btrbk Address *,!10.100.0.2
       PubkeyAuthentication no
   '';
-
-  # TEMP: unrestricted root for ada while the data volume work is under way
-  # (josh, 2026-12-21). Remove when it's done.
-  security.sudo.extraRules = [{
-    users = [ "ada" ];
-    commands = [ { command = "ALL"; options = [ "NOPASSWD" ]; } ];
-  }];
-  warnings = [ "TEMP: ada has unrestricted NOPASSWD sudo on liver (data-volume.nix); remove after the data volume work" ];
 }
