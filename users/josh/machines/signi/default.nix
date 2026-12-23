@@ -49,8 +49,7 @@ in
     gnupg.package = config.programs.gpg.package;
     defaultSopsFile = ../../../../secrets/users/josh.yaml;
     secrets.email-password = { };
-    # For immich-go uploads to photos.6bit.com:
-    #   IMMICH_GO_UPLOAD_API_KEY="$(cat ~/.config/sops-nix/secrets/immich-go-api-key)" immich-go upload ...
+    # photos.6bit.com API key, fed to the wrapped immich-go in home.packages.
     secrets.immich-go-api-key = { };
   };
   # With a GPG key sops-nix hangs off graphical-session-pre.target, which
@@ -87,6 +86,26 @@ in
         for f in $out/bin/*; do
           wrapProgram "$f" --prefix LD_LIBRARY_PATH : ${pipewire.jack}/lib
         done
+      '';
+    })
+
+    # immich-go with the photos.6bit.com API key from sops, so it is never on
+    # the command line (visible to every user in ps). The key is read at run
+    # time, not baked into the store; an explicit --api-key or an already-set
+    # variable still wins.
+    (symlinkJoin {
+      name = "immich-go-sops-${immich-go.version}";
+      paths = [ immich-go ];
+      nativeBuildInputs = [ makeWrapper ];
+      postBuild = ''
+        wrapProgram $out/bin/immich-go --run '
+          key=${config.sops.secrets.immich-go-api-key.path}
+          if [ -r "$key" ]; then
+            : "''${IMMICH_GO_UPLOAD_API_KEY:=$(<"$key")}"
+            : "''${IMMICH_GO_STACK_API_KEY:=$(<"$key")}"
+            export IMMICH_GO_UPLOAD_API_KEY IMMICH_GO_STACK_API_KEY
+          fi
+        '
       '';
     })
 
