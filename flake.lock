@@ -180,6 +180,27 @@
         "type": "github"
       }
     },
+    "immich-go": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798069457,
+        "narHash": "sha256-6Oh8BYJ3fL4sAG1JypzkRIXEpYdr8ClCsldK5HG77zw=",
+        "owner": "nuketownada",
+        "repo": "immich-go",
+        "rev": "84a4eaddb94e6206bfc2b51556753ad681a24967",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nuketownada",
+        "ref": "feat/upload-progress",
+        "repo": "immich-go",
+        "type": "github"
+      }
+    },
     "impermanence": {
       "inputs": {
         "home-manager": "home-manager_2",
@@ -388,6 +409,7 @@
         "disko": "disko",
         "flake-parts": "flake-parts_2",
         "home-manager": "home-manager",
+        "immich-go": "immich-go",
         "impermanence": "impermanence",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-pcp": "nixpkgs-pcp",

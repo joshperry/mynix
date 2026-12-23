@@ -1,4 +1,4 @@
-{ config, pkgs, lib, osConfig, ... }:
+{ config, pkgs, lib, osConfig, immich-go, ... }:
 let
   # SteamVR's vrclient.so is a prebuilt binary that can't find its libs outside
   # the steam FHS env; point its rpath at the env's /usr/lib64 (what fixxr.sh
@@ -89,10 +89,10 @@ in
       '';
     })
 
-    # immich-go with the photos.6bit.com API key from sops, so it is never on
-    # the command line (visible to every user in ps). The key is read at run
-    # time, not baked into the store; an explicit --api-key or an already-set
-    # variable still wins.
+    # immich-go (nuketownada fork, flake input) with the photos.6bit.com API
+    # key from sops, so it is never on the command line (visible to every
+    # user in ps). The key is read at run time, not baked into the store; an
+    # explicit --api-key or an already-set variable still wins.
     (symlinkJoin {
       name = "immich-go-sops-${immich-go.version}";
       paths = [ immich-go ];

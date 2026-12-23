@@ -29,6 +29,12 @@
       url = "github:nuketownada/pubsub-push";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # immich-go fork: --dynamic-timeout, per-upload progress, --resume.
+    # josh's signi wrapper uses it (users/josh/machines/signi).
+    immich-go = {
+      url = "github:nuketownada/immich-go/feat/upload-progress";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -656,6 +662,7 @@
         users = {
           josh = { imports = [
             ./users/josh/machines/signi
+            { _module.args.immich-go = inputs.immich-go.packages.x86_64-linux.immich-go; }
             sops-nix.homeManagerModules.sops
             # Discord → phone while locked (machines/signi/pubsub-push.nix)
             inputs.pubsub-push.homeManagerModules.discord
