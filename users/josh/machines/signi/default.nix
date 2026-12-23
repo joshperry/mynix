@@ -49,6 +49,9 @@ in
     gnupg.package = config.programs.gpg.package;
     defaultSopsFile = ../../../../secrets/users/josh.yaml;
     secrets.email-password = { };
+    # For immich-go uploads to photos.6bit.com:
+    #   IMMICH_GO_UPLOAD_API_KEY="$(cat ~/.config/sops-nix/secrets/immich-go-api-key)" immich-go upload ...
+    secrets.immich-go-api-key = { };
   };
   # With a GPG key sops-nix hangs off graphical-session-pre.target, which
   # nothing starts in the NixOS none+i3 session. graphical-session.target is
