@@ -40,6 +40,11 @@
       proxyWebsockets = true;
       extraConfig = ''
         client_max_body_size 50000M;
+        # Stream uploads straight to immich instead of spooling the whole
+        # body to /var/cache/nginx (root disk) first and replaying it after
+        # the client finishes; that replay counted against immich-go's
+        # whole-request client timeout on large videos.
+        proxy_request_buffering off;
         proxy_read_timeout 600s;
         proxy_send_timeout 600s;
         send_timeout 600s;
