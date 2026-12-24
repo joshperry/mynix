@@ -1,4 +1,4 @@
-{ config, pkgs, lib, osConfig, immich-go, ... }:
+{ config, options, pkgs, lib, osConfig, immich-go, ... }:
 let
   # SteamVR's vrclient.so is a prebuilt binary that can't find its libs outside
   # the steam FHS env; point its rpath at the env's /usr/lib64 (what fixxr.sh
@@ -51,6 +51,14 @@ in
     secrets.email-password = { };
     # photos.6bit.com API key, fed to the wrapped immich-go in home.packages.
     secrets.immich-go-api-key = { };
+    # sops-install-secrets decrypts a sops file again for every secret in it
+    # (its cache check `data == nil || binary == nil` is always true), and
+    # each decrypt here is a YubiKey touch. Upstream fix, still open:
+    # https://github.com/Mic92/sops-nix/pull/1007 (issue #956). Drop the
+    # patch once mynix's sops-nix lock includes it.
+    package = options.sops.package.default.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./sops-install-secrets-decrypt-once.patch ];
+    });
   };
   # With a GPG key sops-nix hangs off graphical-session-pre.target, which
   # nothing starts in the NixOS none+i3 session. graphical-session.target is
@@ -139,16 +147,7 @@ in
     disable-ccid = true;
     pcsc-shared = true;
     disable-application = "piv";
-    # TEMP (2026-12-24): log every card operation (each YubiKey touch) to
-    # find why a switch asks for ~5 touches. Remove once diagnosed.
-    log-file = "${config.programs.gpg.homedir}/scdaemon.log";
-    debug-level = "basic";
   };
-  # TEMP (2026-12-24), same diagnosis: which client asked for each operation.
-  services.gpg-agent.extraConfig = ''
-    log-file ${config.programs.gpg.homedir}/gpg-agent.log
-    debug-level basic
-  '';
 
   # Patched gnupg for THIS agent only (no pkgs.gnupg overlay, so gnupg's many
   # dependents — kwallet/fwupd/flatpak/notmuch/... — are not force-rebuilt).
