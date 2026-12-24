@@ -187,11 +187,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798138233,
-        "narHash": "sha256-vzZdW5pfu1/DQMnkhpvWZBgS51JchfHey5yiwgAAD6o=",
+        "lastModified": 1798139191,
+        "narHash": "sha256-oK4ITTUntJWpQbzP2zkSMm5oUIPD01HTArRVyMeIDoc=",
         "owner": "nuketownada",
         "repo": "immich-go",
-        "rev": "437f5f7f169091d09e7cb891d0f91f7ce53471f7",
+        "rev": "488542f55c4fdfb59a45414c88082e66c3fb974f",
         "type": "github"
       },
       "original": {
