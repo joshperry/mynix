@@ -59,6 +59,11 @@ in
   # systemctl --user restart sops-nix
   systemd.user.services.sops-nix.Install.WantedBy =
     lib.mkForce [ "graphical-session.target" ];
+  # One decrypt (one YubiKey touch) per switch, not two: sops-nix's
+  # activation hook restarts this oneshot, and then sd-switch started it a
+  # second time because it had gone inactive while graphical-session.target
+  # wants it. Staying active after it exits leaves sd-switch nothing to start.
+  systemd.user.services.sops-nix.Service.RemainAfterExit = true;
 
   # git send-email via liver's submission port (STARTTLS required there).
   # The password comes from the sops secret through a credential helper
@@ -134,7 +139,16 @@ in
     disable-ccid = true;
     pcsc-shared = true;
     disable-application = "piv";
+    # TEMP (2026-12-24): log every card operation (each YubiKey touch) to
+    # find why a switch asks for ~5 touches. Remove once diagnosed.
+    log-file = "${config.programs.gpg.homedir}/scdaemon.log";
+    debug-level = "basic";
   };
+  # TEMP (2026-12-24), same diagnosis: which client asked for each operation.
+  services.gpg-agent.extraConfig = ''
+    log-file ${config.programs.gpg.homedir}/gpg-agent.log
+    debug-level basic
+  '';
 
   # Patched gnupg for THIS agent only (no pkgs.gnupg overlay, so gnupg's many
   # dependents — kwallet/fwupd/flatpak/notmuch/... — are not force-rebuilt).
