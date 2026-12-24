@@ -100,6 +100,15 @@
     inetutils
     mtr
     sysstat
+    # For ada's sudo rule below: every access/error log, rotated ones
+    # included, oldest first. Takes no arguments, so sudo can't be pointed
+    # at another file.
+    (writeShellScriptBin "nginx-logs" ''
+      cd /var/log/nginx || exit 1
+      for f in $(${coreutils}/bin/ls -1v access.log* error.log* 2>/dev/null | ${coreutils}/bin/tac); do
+        ${gzip}/bin/zcat -f "$f" | ${gnused}/bin/sed "s|^|$f: |"
+      done
+    '')
   ];
 
   # ── Users ─────────────────────────────────────────────────────
@@ -134,6 +143,10 @@
       { command = "/run/current-system/sw/bin/nix-env"; options = [ "NOPASSWD" ]; }
       # read-only storage inspection (sizing data dirs owned by vmail, docker, etc.)
       { command = "/run/current-system/sw/bin/du"; options = [ "NOPASSWD" ]; }
+      # read nginx's access/error logs (/var/log/nginx is nginx:nginx 0750, and
+      # the nginx group also reads the ACME keys, so no group membership).
+      # Fixed paths, arguments ignored.
+      { command = "/run/current-system/sw/bin/nginx-logs"; options = [ "NOPASSWD" ]; }
     ];
   }];
 
