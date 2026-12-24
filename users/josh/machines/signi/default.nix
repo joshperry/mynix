@@ -72,9 +72,6 @@ in
   # second time because it had gone inactive while graphical-session.target
   # wants it. Staying active after it exits leaves sd-switch nothing to start.
   systemd.user.services.sops-nix.Service.RemainAfterExit = true;
-  # TEMP (2026-12-24): a no-op home change so a test switch re-runs josh's
-  # home-manager activation (and sops-nix). Remove after the touch test.
-  home.file.".cache/yk-touch-test".text = "2\n";
 
   # git send-email via liver's submission port (STARTTLS required there).
   # The password comes from the sops secret through a credential helper
