@@ -21,6 +21,13 @@ creation_rules:
         age:
           - *liver_age
 
+  - path_regex: secrets/liver-luks\.yaml$
+    key_groups:
+      - pgp:
+          - *admin_josh
+        age:
+          - *liver_age
+
   - path_regex: secrets/mino\.yaml$
     key_groups:
       - pgp:
