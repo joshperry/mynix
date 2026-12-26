@@ -130,6 +130,10 @@ in {
         settings = {
           attribution = { commit = ""; pr = ""; };
           voiceEnabled = false;
+          # Keep session transcripts indefinitely (default purges after
+          # 30 days); ~/.claude is persisted, and old sessions are the
+          # only record of design discussions never written to a repo.
+          cleanupPeriodDays = 100000;
           env = {
             CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1";
             PULSE_SERVER = "tcp:127.0.0.1:4713";
