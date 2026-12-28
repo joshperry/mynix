@@ -34,6 +34,12 @@
     ];
   };
 
+  # / is a 2G tmpfs: build in the persisted /var/cache/nix, not /tmp
+  systemd.services.nix-daemon = {
+    environment.TMPDIR = "/var/cache/nix";
+    serviceConfig.CacheDirectory = "nix";
+  };
+
   security.polkit.enable = true;
 
   networking.hostName = "mantissa"; # Define your hostname.
@@ -315,10 +321,6 @@
 
   services.displayManager = {
     defaultSession = "none+i3";
-  };
-
-  services.kubo = {
-    enable = true;
   };
 
   ###

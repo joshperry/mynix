@@ -32,10 +32,6 @@
                   type = "btrfs";
                   extraArgs = ["-L" "nixos" "-f"];
                   subvolumes = {
-                    "/rootfs" = {
-                      mountpoint = "/";
-                      mountOptions = ["compress=zstd" "noatime"];
-                    };
                     "/home" = {
                       mountpoint = "/home";
                       mountOptions = ["compress=zstd" "noatime"];
@@ -55,6 +51,13 @@
           };
         };
       };
+    };
+
+    # Ephemeral root: everything outside /nix, /home and /persist is gone on
+    # reboot; what should survive is listed in environment.persistence.
+    nodev."/" = {
+      fsType = "tmpfs";
+      mountOptions = [ "noatime" "size=2G" "mode=755" ];
     };
   };
 
