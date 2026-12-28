@@ -54,9 +54,6 @@
   networking.networkmanager.enable = true;
   # Open ports in the firewall.
   networking.firewall.enable = true;
-  networking.firewall.allowedTCPPorts = [
-    3000
-  ];
   networking.firewall.allowedUDPPorts = [
     32410 32412 32413 32414
   ];
