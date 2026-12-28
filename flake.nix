@@ -196,6 +196,9 @@
                 environment.systemPackages = with pkgs; [
                   (writeShellScriptBin "install-system" ''
                     set -e
+                    # disko and nixos-install need root; the live user has
+                    # passwordless sudo.
+                    [[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
                     
                     TARGET="${targetSystem.config.system.build.toplevel}"
                     HOSTNAME="${name}"
@@ -261,6 +264,8 @@
             read -p "This will ERASE $DEVICE. Continue? [y/N] " confirm
             [[ "$confirm" != [yY] ]] && exit 1
             
+            # Authenticate first: pv's progress would draw over sudo's prompt.
+            sudo -v
             ${pkgs.lib.getExe pkgs.pv} "$ISO" | sudo dd of="$DEVICE" bs=4M oflag=direct 2>/dev/null
             echo ""
             echo "Done! You can remove the device."

@@ -16,8 +16,10 @@
                 type = "filesystem";
                 format = "vfat";
                 mountpoint = "/boot";
+                # Root-only: the systemd-boot random seed lives here.
                 mountOptions = [
-                  "defaults"
+                  "fmask=0077"
+                  "dmask=0077"
                 ];
               };
             };
