@@ -13,20 +13,12 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
-  boot.initrd.luks.devices."luks-b3a696ce-8b25-4265-a5ba-8f323f90762c".device = "/dev/disk/by-uuid/b3a696ce-8b25-4265-a5ba-8f323f90762c";
-
-  fileSystems."/" =
-    { device = "/dev/disk/by-uuid/d2ef8551-50fc-42f5-ac80-68571a6ad142";
-      fsType = "ext4";
-    };
-
-  fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/41B5-CA64";
-      fsType = "vfat";
-      options = [ "fmask=0022" "dmask=0022" ];
-    };
-
   swapDevices = [ ];
+
+  zramSwap = {
+    enable = true;
+    memoryPercent = 10;
+  };
 
   # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
   # (the default) this is the recommended approach. When using systemd-networkd it's

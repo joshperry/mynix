@@ -598,6 +598,10 @@
         users = {
           josh = import ./users/josh;
         };
+        sysmodules = [
+          inputs.disko.nixosModules.disko
+          inputs.impermanence.nixosModules.impermanence
+        ];
       };
 
       mino = nixosSystem {

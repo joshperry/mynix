@@ -1,6 +1,7 @@
 ({ pkgs, lib, ... }: {
   imports = [
     ./hardware-configuration.nix
+    ./disks.nix
     ../../profiles/graphical.nix
   ];
 
@@ -10,6 +11,28 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.blacklistedKernelModules = [ "nouveau" "nvidia" ];
+
+  # Impermanence mappings
+  environment.persistence."/persist" = {
+    hideMounts = true;
+    directories = [
+      "/root"
+      "/var/cache/nix"
+      "/var/log"
+      "/var/lib/bluetooth"
+      "/var/lib/fprint"
+      "/var/lib/nixos"
+      "/var/lib/systemd/coredump"
+      "/etc/NetworkManager/system-connections"
+    ];
+    files = [
+      "/etc/machine-id"
+      "/etc/ssh/ssh_host_ed25519_key.pub"
+      "/etc/ssh/ssh_host_ed25519_key"
+      "/etc/ssh/ssh_host_rsa_key.pub"
+      "/etc/ssh/ssh_host_rsa_key"
+    ];
+  };
 
   security.polkit.enable = true;
 
