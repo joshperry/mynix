@@ -22,6 +22,7 @@ in {
     ./hardware-configuration.nix
     ../../profiles/graphical.nix
     ./pubsub-push.nix
+    ./immich-ml.nix
   ];
 
   # ── Secrets (sops-nix) ────────────────────────────────────────

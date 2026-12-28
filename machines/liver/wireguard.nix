@@ -3,6 +3,7 @@
 # it dials in here and keeps the tunnel open; nothing reaches kago otherwise.
 #   10.100.0.1  liver
 #   10.100.0.2  kago
+#   10.100.0.3  signi (TEMP: immich ML on its GPU, machines/signi/immich-ml.nix)
 # Private keys are generated on each host on first start and never leave it.
 {
   networking.wireguard.interfaces.wg0 = {
@@ -17,6 +18,12 @@
         name = "kago";
         publicKey = "Bv+6FIoSdaP2+uEW19z8G44Z5VNWV0whWIdZCh4BaEk=";
         allowedIPs = [ "10.100.0.2/32" ];
+      }
+      # TEMP: drop with machines/signi/immich-ml.nix after the bulk import.
+      {
+        name = "signi";
+        publicKey = "6eQ2RNRb5Kluu56NBkoeLDyYYscO5LG2FA9ho788FTM=";
+        allowedIPs = [ "10.100.0.3/32" ];
       }
     ];
   };
