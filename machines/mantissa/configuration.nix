@@ -40,6 +40,14 @@
     serviceConfig.CacheDirectory = "nix";
   };
 
+  # Read the host key from /persist directly: impermanence's /etc/ssh links
+  # are made by an activation script that isn't ordered before sops-nix's.
+  sops = {
+    defaultSopsFile = ../../secrets/mantissa.yaml;
+    age.sshKeyPaths = [ "/persist/etc/ssh/ssh_host_ed25519_key" ];
+    secrets.dummy = { };
+  };
+
   security.polkit.enable = true;
 
   networking.hostName = "mantissa"; # Define your hostname.
@@ -76,6 +84,9 @@
     group = "josh";
     initialHashedPassword = "$6$rounds=3000000$plps8mAYoxl.ngM7$UICj9iFn3SvWEBmD6Zsv0pWu8fru2jGNqvXazc7BjM9CJJxCna.du8yytejQeAL9yjQ.943AXyv8fjgSxOX.4.";
     isNormalUser = true;
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICsPaFplk95wdbZnGF9q1LnQUKy36Lh+4dSHyFJwMeUK josh@6bit.com"
+    ];
     extraGroups = [
       "wheel"     # Enable ‘sudo’ for the user.
       "plugdev"   # Access to usb devices
@@ -301,8 +312,24 @@
 #    useUpnp = false;
 #  };
 
-  # Enable the OpenSSH daemon.
-  # services.openssh.enable = true;
+  services.openssh = {
+    enable = true;
+    openFirewall = false;
+    # Only the keys persisted above. 26.11 adds an ML-DSA one by default, which
+    # would be regenerated on every boot.
+    hostKeys = [
+      { type = "rsa"; bits = 4096; path = "/etc/ssh/ssh_host_rsa_key"; }
+      { type = "ed25519"; path = "/etc/ssh/ssh_host_ed25519_key"; }
+    ];
+    settings = {
+      PermitRootLogin = "no";
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      AuthenticationMethods = "publickey";
+      AllowUsers = [ "josh" ];
+      X11Forwarding = false;
+    };
+  };
 
   services.avahi = {
     enable = true;

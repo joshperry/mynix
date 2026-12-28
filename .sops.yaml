@@ -44,6 +44,15 @@ creation_rules:
           - *kago_age
           - *ada_age
 
+  # TODO: add &mantissa_age (ssh-to-age of its persisted host key) once
+  # installed, then `sops updatekeys secrets/mantissa.yaml`.
+  - path_regex: secrets/mantissa\.yaml$
+    key_groups:
+      - pgp:
+          - *admin_josh
+        age:
+          - *ada_age
+
   - path_regex: secrets/users/josh\.yaml$
     key_groups:
       - pgp:
