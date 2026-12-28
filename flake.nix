@@ -142,28 +142,17 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           lib = pkgs.lib;
-          flakeOutPaths =
-            let
-              collector =
-                parent:
-                map (
-                  child:
-                  [ child.outPath ] ++ (if child ? inputs && child.inputs != { } then (collector child) else [ ])
-                ) (lib.attrValues parent.inputs);
-            in
-            lib.unique (lib.flatten (collector self));
+          # The ISO carries the prebuilt system and disko script and installs
+          # them as-is, evaluating nothing. (disko-install re-evaluates the
+          # flake from a bare store path, where self.rev is gone, so its
+          # toplevel differs from this one and has to be built on the ISO;
+          # disko's docs make that work offline by adding `.drvPath`s, whose
+          # deep string context pulls in every build input of the whole tree:
+          # bootstrap stdenv, source tarballs, -dev outputs, ~6GB.)
           dependencies = [
-            targetSystem.pkgs.stdenv.drvPath
-            (targetSystem.pkgs.closureInfo { rootPaths = [ ]; }).drvPath
-
-            # https://github.com/NixOS/nixpkgs/blob/f2fd33a198a58c4f3d53213f01432e4d88474956/nixos/modules/system/activation/top-level.nix#L342
-            targetSystem.pkgs.perlPackages.ConfigIniFiles
-            targetSystem.pkgs.perlPackages.FileSlurp
-
             targetSystem.config.system.build.toplevel
             targetSystem.config.system.build.diskoScript
-            targetSystem.config.system.build.diskoScript.drvPath
-          ] ++ flakeOutPaths;
+          ];
           closureInfo = pkgs.closureInfo { rootPaths = dependencies; };
 
           installerSystem = nixpkgs.lib.nixosSystem {
@@ -215,14 +204,15 @@
                     echo "Target closure: $TARGET"
                     echo ""
                     
-                    exec ${pkgs.disko}/bin/disko-install --flake "${self}#${name}"
+                    read -p "This will ERASE ${lib.concatMapStringsSep " " (d: d.device) (lib.attrValues targetSystem.config.disko.devices.disk)}. Continue? [y/N] " confirm
+                    [[ "$confirm" != [yY] ]] && exit 1
 
-                    #echo "Partitioning disk..."
-                    #${lib.getExe pkgs.disko} --flake ${self}#${name}
-                    #
-                    #echo "Installing system..."
-                    #nixos-install --system "$TARGET" --no-root-passwd
-                    
+                    echo "Partitioning, formatting and mounting..."
+                    ${targetSystem.config.system.build.diskoScript}
+
+                    echo "Installing system..."
+                    nixos-install --system "$TARGET" --no-root-passwd --no-channel-copy
+
                     echo ""
                     echo "Done! You can reboot now."
                   '')
