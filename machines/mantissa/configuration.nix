@@ -1,4 +1,4 @@
-({ pkgs, ... }: {
+({ pkgs, lib, ... }: {
   imports = [
     ./hardware-configuration.nix
     ../../profiles/graphical.nix
@@ -16,9 +16,13 @@
   networking.hostName = "mantissa"; # Define your hostname.
   networking.networkmanager.enable = true;
   # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
   networking.firewall.enable = true;
+  networking.firewall.allowedTCPPorts = [
+    3000
+  ];
+  networking.firewall.allowedUDPPorts = [
+    32410 32412 32413 32414
+  ];
 
   # Set your time zone.
   time.timeZone = "MST7MDT";
@@ -29,8 +33,8 @@
   environment.systemPackages = with pkgs; [
     firefox
     irssi
-    brightnessctl
     pcsclite
+    plex-mpv-shim
     spice
     saleae-logic-2
     xclip
@@ -103,12 +107,22 @@
 
   ###
   # Hardware
-  services.pulseaudio.enable = false;
+  #services.pulseaudio.enable = true;
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
     alsa.enable = true;
     pulse.enable = true;
+  };
+
+  hardware.acpilight.enable = true;
+
+  services.actkbd = {
+    enable = true;
+    bindings = [
+      { keys = [ 224 ]; events = [ "key" ]; command = "${lib.getExe pkgs.acpilight} -dec 10"; }
+      { keys = [ 225 ]; events = [ "key" ]; command = "${lib.getExe pkgs.acpilight} -inc 10"; }
+    ];
   };
 
   # OpenGL
@@ -117,8 +131,8 @@
     extraPackages = with pkgs; [
       intel-media-driver
       intel-vaapi-driver
-      libvdpau-va-gl
       libva-vdpau-driver
+      libvdpau-va-gl
     ];
   };
 
@@ -191,6 +205,16 @@
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
   # programs.mtr.enable = true;
+
+  services.udev.packages = [
+    (pkgs.writeTextFile {
+      name = "hexnet-udev-rules";
+      text = ''
+        SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="a0cb", MODE="0666"
+      '';
+      destination = "/lib/udev/rules.d/20-hexnet.rules";
+    })
+  ];
 
   ###
   # SERVICES
