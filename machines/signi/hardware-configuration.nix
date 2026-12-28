@@ -30,6 +30,8 @@
   fileSystems."/boot" =
     { device = "/dev/disk/by-uuid/108E-66E9";
       fsType = "vfat";
+      # Root-only: the systemd-boot random seed lives here.
+      options = [ "fmask=0077" "dmask=0077" ];
     };
 
   fileSystems."/nix" =
