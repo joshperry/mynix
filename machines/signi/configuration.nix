@@ -226,7 +226,7 @@ in {
               6bit.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOyRuKkv7YgbRHUs9X5OFYxIbxklXYuOqUT4/bBP0Wm4
               kago.local,[kago.local]:9222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAf1cvzv6UreS8T4iDhfIHFxpCliPqy44laz+TpZS2lm
               # mantissa over the mesh only (sshd opens on mesh0). Verified: ssh-to-age of this key = mantissa_age in .sops.yaml (read on the machine)
-              mantissa,10.101.0.5 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICnq6YwXADEQN/zN23J78gduOGGjmGTWdZaaAJq+tyOD
+              mantissa,mantissa.mesh.internal,10.101.0.5 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICnq6YwXADEQN/zN23J78gduOGGjmGTWdZaaAJq+tyOD
               # seed ATL1 nodes — verified: ssh-to-age of each matches its recipient in seed/infra/.sops.yaml
               seed-atl1-1,96.30.205.16 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOzJ+UhlD7jy1CClHQGJq1SL749py9PAkarrlC5iSUDl
               seed-atl1-2,144.202.24.202 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINP5XgWqIf/gHu321MPL/uPYskVany0K3tvazGjsJH4V
