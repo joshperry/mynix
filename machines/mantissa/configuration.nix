@@ -45,6 +45,11 @@
   # after boot works. tpm_tis is built in, so retry the bind here, before
   # tpm2.target and anything that wants /dev/tpm0 (systemd-creds: libvirt's
   # secret key).
+  #
+  # The initrd would still wait for /dev/tpm0 until it timed out; nothing
+  # there uses the TPM, so don't wait for it at all. In stage 2 the rebind
+  # below is ordered before sysinit.target, so TPM users still come after.
+  boot.kernelParams = [ "systemd.tpm2_wait=0" ];
   systemd.services.tpm-tis-reprobe = {
     description = "Probe the TPM again after tpm_tis gave up on it at boot";
     wantedBy = [ "sysinit.target" ];
