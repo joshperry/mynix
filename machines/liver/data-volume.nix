@@ -202,15 +202,15 @@ in
     };
   };
 
-  # kago pulls the snapshots over WireGuard (machines/kago/liver-backup.nix):
+  # kago pulls the snapshots over the mesh (machines/kago/liver-backup.nix):
   # list and send only, it cannot create or delete anything here.
   services.btrbk.sshAccess = [{
     key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBCwZ4CZ50Rc4a4fGNXc/vY7bDFZ7MngaXxXpDexHWGf btrbk@kago";
     roles = [ "info" "send" ];
   }];
-  # ...and only from kago's tunnel address.
+  # ...and only from kago's mesh address (kago.mesh.internal).
   services.openssh.extraConfig = ''
-    Match User btrbk Address *,!10.100.0.2
+    Match User btrbk Address *,!10.101.0.2
       PubkeyAuthentication no
   '';
 }

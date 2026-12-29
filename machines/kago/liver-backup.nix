@@ -1,5 +1,6 @@
 { pkgs, ... }:
-# Pull backups of liver's data volume over WireGuard (wireguard.nix).
+# Pull backups of liver's data volume over the WireGuard mesh
+# (modules/networking/wg-mesh.nix).
 # liver snapshots its /srv/data subvolumes hourly with btrbk
 # (machines/liver/data-volume.nix); kago pulls them as incremental btrfs
 # sends into /mnt/md0/@backup/liver, logging in as liver's `btrbk` user,
@@ -25,9 +26,9 @@ in
     '';
   };
 
-  # liver's host key at its tunnel address (also nix-pinned on signi).
-  programs.ssh.knownHosts.liver-wg = {
-    hostNames = [ "10.100.0.1" ];
+  # liver's host key at its mesh name (also nix-pinned on signi).
+  programs.ssh.knownHosts.liver-mesh = {
+    hostNames = [ "liver.mesh.internal" "10.101.0.1" ];
     publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOyRuKkv7YgbRHUs9X5OFYxIbxklXYuOqUT4/bBP0Wm4";
   };
 
@@ -47,7 +48,7 @@ in
       # btrbk only transfers snapshots the target policy keeps, so the hourly
       # level is what keeps kago within an hour of liver.
       target_preserve = "24h 14d 8w 12m";
-      volume."ssh://10.100.0.1/srv/data" = {
+      volume."ssh://liver.mesh.internal/srv/data" = {
         snapshot_dir = ".snapshots/btrbk";
         target = "/mnt/md0/@backup/liver";
         subvolume = {

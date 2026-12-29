@@ -1,6 +1,6 @@
-# The mesh's host table (modules/networking/wg-mesh.nix). 10.101.0.0/24 so it
-# can run beside liver's wg0 hub (10.100.0.0/24) until that moves over; the
-# last octet matches wg0 where a host has one.
+# The mesh's host table (modules/networking/wg-mesh.nix), 10.101.0.0/24. (The
+# last octets match liver's retired wg0 hub, 10.100.0.0/24, where a host had
+# one.)
 #
 # publicKey: add once the host has enabled the mesh and its
 # <stateDir>/mesh0.pub has been copied here.
