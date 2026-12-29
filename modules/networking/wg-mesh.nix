@@ -165,7 +165,11 @@ let
       lan_addr() { # pubkey
         local addr
         if [ -z "$mdns_cache" ]; then
-          mdns_cache=$(avahi-browse -rpt ${serviceType} 2>/dev/null || true)
+          # Bounded: started while a link is going away, avahi-browse can
+          # wait on a resolve that never finishes (mantissa: over 2 minutes,
+          # holding the lock, so every timer pass queued behind it). It
+          # answers from avahi's cache, normally in milliseconds.
+          mdns_cache=$(timeout 5 avahi-browse -rpt ${serviceType} 2>/dev/null || true)
           mdns_cache=''${mdns_cache:-none}
         fi
         local host port v4
@@ -175,7 +179,7 @@ let
         [ -n "''${host:-}" ] || return 0
         # IPv4 asked for explicitly: what avahi-browse resolved is often a
         # temporary (privacy) IPv6 address, which rotates.
-        v4=$(avahi-resolve -4 -n "$host" 2>/dev/null | awk 'NR==1{print $2}' || true)
+        v4=$(timeout 3 avahi-resolve -4 -n "$host" 2>/dev/null | awk 'NR==1{print $2}' || true)
         if [ -n "$v4" ]; then
           addr="$v4:$port"
         else
@@ -265,7 +269,11 @@ let
           if [ -n "$lan" ]; then
             echo "$now" > "$STATE/$name.tried-lan"
             set_peer "$name" "$pk" "$ip" "$lan"
-          elif [ "$alive" = 0 ]; then
+          elif [ "$alive" = 0 ] && [ "$on_relay" = 0 ]; then
+            # No endpoint yet. One already on the relay is left alone even
+            # when quiet: setting it again only drops the handshake in
+            # progress (the peer may be off, or still joining a network),
+            # and WireGuard keeps retrying on its own.
             to_relay "$name" "$pk" "$ip"
           fi
         elif [ "$alive" = 0 ] && ping -c2 -W1 "$ip" >/dev/null 2>&1; then
