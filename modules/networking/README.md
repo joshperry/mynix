@@ -93,6 +93,43 @@ tether):
   of wpex's cookie exchange;
 - **returning:** about 3–6s.
 
+### The relay (wpex)
+
+wpex never decrypts anything; it routes on the plaintext header fields every
+WireGuard message carries:
+
+- **Transport data and handshake responses** carry the receiver's random
+  32-bit session index. wpex remembers which address sent each index and
+  forwards by it.
+- **Handshake initiations** have no receiver index yet. What they do carry is
+  `mac1`, keyed to the *recipient's* public key, so wpex (which knows every
+  enrolled key from `--allow`) can tell who an initiation is for.
+
+**Directed forwarding.** wpex learns which address each public key is at from
+the handshakes it relays, so an initiation goes only to its recipient:
+
+1. An initiation from address X has a `mac1` for A, so it's addressed to A.
+   wpex notes "this initiation, sender index i, is for A".
+2. A response from Y answers sender index i, so Y is A. Its own `mac1` names
+   the initiator B, and index i says B is at X.
+3. wpex treats the mapping as confirmed only once transport data flows on the
+   new session. The session indices are random and visible only on the path,
+   so an off-path attacker can't forge their way into the table. Transport
+   data keeps the mappings fresh and follows roaming.
+
+An initiation for a key with no confirmed address, or one whose last directed
+initiation went unanswered (the recipient moved), falls back to wpex's old
+behaviour: copy it to every known address. `--broadcast-rate` still caps that
+fallback. Without `--allow` wpex can't match keys and always broadcasts, but
+the module always passes the allowlist.
+
+Before this, every initiation went to every connected host. That gave an
+attacker able to pass the cookie check an amplification factor equal to the
+host count, and every host saw (and dropped) every other pair's handshakes.
+
+The fork with this change is `github.com/nuketownada/wpex`, packaged in
+`packages/tools/wpex.nix`.
+
 ## Why it is built this way
 
 - **Kernel WireGuard and a relay that never decrypts.** wpex routes stock
@@ -200,3 +237,58 @@ nix run .#checks.x86_64-linux.wg-mesh.driverInteractive
 
 When you change the watcher, add a subtest that fails on the old behaviour
 before fixing it. That's how the idle-pair subtest was written.
+
+## To do
+
+Deferred: each one adds moving parts the mesh doesn't need yet.
+
+### Just-in-time peers (enrolling without redeploying everyone)
+
+**Why:** today a new host only works after every host is redeployed with its
+key. That's cheap with four machines, but not once phones or other people's
+devices join.
+
+**How:** the technique from fly.io's [JIT WireGuard
+peers](https://fly.io/blog/jit-wireguard-peers/). Linux WireGuard silently
+drops an initiation from an unknown key, so a small daemon on each host:
+
+1. catches initiations with a packet socket and the BPF filter
+   `udp dst port 51821 and udp[8] = 1` (the first byte after the UDP header is
+   the message type; 1 is an initiation);
+2. runs the first step of the Noise handshake with the host's own private key,
+   read over netlink, to decrypt the initiator's static public key. Only the
+   recipient can do this; wpex can't;
+3. checks that key against a trusted source: a registry on liver fetched over
+   the mesh, or keys signed by an enrollment key kept in sops;
+4. installs the peer with the captured source address and port as its endpoint,
+   so the kernel initiates back and the handshake completes without waiting
+   for the client's retry (Jason Donenfeld's trick, per the post). Idle JIT
+   peers are removed after a while.
+
+The static table in `wg-mesh-hosts.nix` stays the source for the fleet's own
+hosts; JIT is for devices added outside nix.
+
+### Hole punching using wpex's view of each host's public address
+
+**Why:** two hosts at two different sites (both behind NAT) currently talk
+through liver. A direct path would be lower latency and keep the traffic off
+Linode. Phone tethers are usually carrier-grade NAT, where punching fails, so
+the common away case wouldn't gain much today.
+
+**How:** every host keeps a session to liver through wpex from UDP 51821, so
+wpex already sees each host's NAT mapping *for the WireGuard port itself*.
+That's exactly what an ordinary STUN client can't learn, because kernel
+WireGuard owns that socket. It's how this avoids moving WireGuard into
+userspace like Tailscale does.
+
+1. wpex (or a small service beside it on liver) answers, over the mesh, "where
+   do you see B?" from the key-to-address map it keeps for directed
+   forwarding.
+2. Both watchers set their peer's endpoint to that public address at about the
+   same time. Behind NATs that keep one mapping for every destination (most
+   home routers), each side's packets open the way for the other.
+3. The watcher gains a state between LAN and relay: LAN first, then direct
+   public, then relay, with the same ping check before demoting.
+
+An Android app using native WireGuard plus this discovery protocol could
+follow the same model.
