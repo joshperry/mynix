@@ -240,7 +240,12 @@
             village-camp = wpa "Village Camp" "Village Camp" "$village_camp_psk";
             ccrvpguest = wpa "CCRVPGUEST" "CCRVPGUEST" "$ccrvpguest";
             # Phone "mars" 5GHz hotspot — cellular WAN uplink fallback.
-            mars = wpa "mars" "mars" "$mars_psk";
+            # TEMP 2026-12-28: no autoconnect while mantissa uses mars for the
+            # wg-mesh failover tests (mino would join it and its switch would
+            # take Starlink down). Revert after the tests.
+            mars = lib.recursiveUpdate (wpa "mars" "mars" "$mars_psk") {
+              connection.autoconnect = false;
+            };
             # Open guest SSID — no wifi-security block.
             shady-acres = {
               connection = { id = "Shady Acres - Guest"; type = "wifi"; };

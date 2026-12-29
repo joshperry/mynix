@@ -115,14 +115,18 @@ let
       # (liver's address is static; /run survives suspend). IPv4 first: new
       # networks are likelier to have broken IPv6 than broken IPv4.
       RELAY_CACHE="$STATE/relay-addr"
-      relay_ip=$( { getent ahostsv4 "$RELAY_HOST"; getent ahosts "$RELAY_HOST"; } 2>/dev/null \
-        | awk 'NR==1{print $1}' || true)
-      if [ -n "$relay_ip" ]; then
-        echo "$relay_ip" > "$RELAY_CACHE"
-      else
-        relay_ip=$(cat "$RELAY_CACHE" 2>/dev/null || true)
-      fi
-      relay_ips=$( { getent ahosts "$RELAY_HOST" 2>/dev/null | awk '{print $1}'; echo "$relay_ip"; } | sort -u || true)
+      # Once per pass (a recheck can run several), so a pass never acts on
+      # an answer from before the network changed.
+      resolve_relay() {
+        relay_ip=$( { getent ahostsv4 "$RELAY_HOST"; getent ahosts "$RELAY_HOST"; } 2>/dev/null \
+          | awk 'NR==1{print $1}' || true)
+        if [ -n "$relay_ip" ]; then
+          echo "$relay_ip" > "$RELAY_CACHE"
+        else
+          relay_ip=$(cat "$RELAY_CACHE" 2>/dev/null || true)
+        fi
+        relay_ips=$( { getent ahosts "$RELAY_HOST" 2>/dev/null | awk '{print $1}'; echo "$relay_ip"; } | sort -u || true)
+      }
       relay_endpoint() {
         [ -n "$relay_ip" ] || return 1
         case "$relay_ip" in
@@ -147,12 +151,21 @@ let
           mdns_cache=$(avahi-browse -rpt ${serviceType} 2>/dev/null || true)
           mdns_cache=''${mdns_cache:-none}
         fi
-        addr=$(awk -F';' -v k="\"key=$1\"" -v skip="$IF" '
-          $1=="=" && $2!=skip && index($10, k) {
-            if ($8 ~ /^[0-9.]+$/) { print $8 ":" $9; found=1; exit }
-            if (v6 == "" && $8 ~ /:/ && $8 !~ /^fe80/) v6 = "[" $8 "]:" $9
-          }
-          END { if (!found && v6 != "") print v6 }' <<<"$mdns_cache")
+        local host port v4
+        # The advertising host's name and port (first match).
+        read -r host port < <(awk -F';' -v k="\"key=$1\"" -v skip="$IF" '
+          $1=="=" && $2!=skip && index($10, k) { print $7, $9; exit }' <<<"$mdns_cache") || true
+        [ -n "''${host:-}" ] || return 0
+        # IPv4 asked for explicitly: what avahi-browse resolved is often a
+        # temporary (privacy) IPv6 address, which rotates.
+        v4=$(avahi-resolve -4 -n "$host" 2>/dev/null | awk 'NR==1{print $2}' || true)
+        if [ -n "$v4" ]; then
+          addr="$v4:$port"
+        else
+          addr=$(awk -F';' -v k="\"key=$1\"" -v skip="$IF" '
+            $1=="=" && $2!=skip && index($10, k) && $8 ~ /:/ && $8 !~ /^fe80/ { print "[" $8 "]:" $9; exit }' \
+            <<<"$mdns_cache")
+        fi
         [ -n "$addr" ] && ping -c1 -W1 "$(ep_ip "$addr")" >/dev/null 2>&1 && echo "$addr"
         return 0
       }
@@ -218,6 +231,8 @@ let
             if [ -n "$lan" ]; then
               echo "$now" > "$STATE/$name.tried-lan"
               set_peer "$name" "$pk" "$ip" "$lan"
+            else
+              missed=1
             fi
           fi
           return 0
@@ -254,6 +269,7 @@ let
       run_all() {
         now=$(date +%s)
         mdns_cache=""
+        resolve_relay
         ${lib.concatStrings (lib.mapAttrsToList (name: h: ''
           check ${lib.escapeShellArgs [ name h.publicKey h.ip ]} || echo "${name}: check failed" >&2
         '') watched)}
@@ -264,10 +280,21 @@ let
         # running job instead of queueing another) left a fresh flag: go
         # again, so a network change is never judged by a pass that began
         # before it.
+        # Right after joining a network avahi hasn't discovered anyone yet:
+        # if a relayed peer wasn't found on a link, look again a few times
+        # over ~10s before leaving it to mDNS events and the timer.
+        tries=0
         while :; do
           rm -f "$STATE/pending"
+          missed=0
           run_all
-          [ -e "$STATE/pending" ] || break
+          [ -e "$STATE/pending" ] && continue
+          if [ "$missed" = 1 ] && [ "$tries" -lt 3 ]; then
+            tries=$((tries + 1))
+            sleep 3
+            continue
+          fi
+          break
         done
       else
         run_all
