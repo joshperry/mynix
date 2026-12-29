@@ -121,7 +121,9 @@
     group = "ada";
     isNormalUser = true;
     hashedPassword = "!";
-    extraGroups = [ "nas" ];
+    # wireshark: packet capture through the dumpcap wrapper (capture only,
+    # unlike a sudo rule for tcpdump, whose -w/-z would be root-equivalent)
+    extraGroups = [ "nas" "wireshark" ];
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH4wKwiX1fnwB/U4Mc7JT4ddMExopexk0DUSd7Du12Sp ada@signi"
     ];
@@ -132,6 +134,8 @@
   # deploying user must be able to import unsigned paths. Scoped sudo is
   # enough for ada to deploy.
   nix.settings.trusted-users = [ "josh" "ada" ];
+  programs.wireshark.enable = true;
+
   security.sudo.extraRules = [{
     users = [ "ada" ];
     commands = [
@@ -139,6 +143,8 @@
       { command = "/run/current-system/sw/bin/nix-env"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/journalctl"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/systemctl reboot"; options = [ "NOPASSWD" ]; }
+      # Read-only mesh state, as on mantissa
+      { command = "/run/current-system/sw/bin/wg show *"; options = [ "NOPASSWD" ]; }
     ];
   }];
 

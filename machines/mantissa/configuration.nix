@@ -148,6 +148,8 @@
     group = "ada";
     isNormalUser = true;
     hashedPassword = "!";
+    # Packet capture through the dumpcap wrapper, for mesh debugging
+    extraGroups = [ "wireshark" ];
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH4wKwiX1fnwB/U4Mc7JT4ddMExopexk0DUSd7Du12Sp ada@signi"
     ];
