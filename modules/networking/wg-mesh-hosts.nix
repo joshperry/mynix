@@ -11,12 +11,14 @@
   liver = {
     ip = "10.101.0.1";
     endpoint = "6bit.com:51821";
+    publicKey = "xO2VjfiYp7ZoXjpyu2bGsqOcCqBfnKieKx8KOZoZYxo=";
   };
   kago = {
     ip = "10.101.0.2";
   };
   signi = {
     ip = "10.101.0.3";
+    publicKey = "OLuivK7/qmP6PtRDsETVdl/1Py5Z0s36lfR+R9E47Qw=";
   };
   mino = {
     ip = "10.101.0.4";

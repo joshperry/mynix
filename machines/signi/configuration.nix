@@ -1190,6 +1190,9 @@ in {
 
   services.printing = {
     enable = true;
+    # Defaults to on whenever avahi is; signi never ran it (and it was the
+    # entry point of the 2024 CUPS RCE chain).
+    browsed.enable = false;
   };
 
   # iDevice comms
@@ -1212,15 +1215,21 @@ in {
   # Enable the OpenSSH daemon.
   # services.openssh.enable = true;
 
-  # systemd-resolved handles DNS + mDNS resolution (replaces nss-mdns)
+  # systemd-resolved handles unicast DNS; mDNS is avahi's (one stack on
+  # 5353, same as kago/mino/mantissa). The wg-mesh module advertises and
+  # browses _wgmesh._udp through avahi. resolved did mDNS from 2026-02-16
+  # (a2281c1) after .local resolution trouble; if that comes back, the
+  # alternative is a resolved backend for wg-mesh (dnssd + BrowseServices).
   services.resolved = {
     enable = true;
     #dnssec = "allow-downgrade";
-    settings.Resolve.MulticastDNS = "yes";
+    settings.Resolve.MulticastDNS = "no";
   };
 
-  # Avahi disabled — systemd-resolved handles mDNS resolution + hostname publishing
-  services.avahi.enable = false;
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;  # .local lookups through avahi
+  };
 
   services.fwupd.enable = true;
 
