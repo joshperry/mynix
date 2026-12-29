@@ -12,15 +12,17 @@
 # resolves, wherever the host is). wg-mesh-watch then, per peer:
 #   - on the relay and the peer's LAN name resolves and pings: try the LAN
 #     endpoint; failed attempts back off (probeEvery doubling, up to 1h);
-#   - on the LAN and no handshake for staleAfter seconds: back to the relay.
+#   - on the LAN and nothing received for staleAfter seconds: back to the
+#     relay.
 # Switching removes and re-adds the peer, which drops the session and forces
 # a fresh handshake over the new path (wpex can only route a session whose
 # handshake it saw). WireGuard's own roaming then moves the other side's
 # endpoint to wherever authenticated packets arrive from.
 #
 # Every peer keeps alive every 25s: it keeps NAT mappings and wpex's session
-# table fresh, and makes a stale handshake mean "path is dead" rather than
-# "idle".
+# table fresh, and means a working path receives something at least every
+# 25s, so a receive counter that stops moving means "path is dead", not
+# "idle". (The handshake time is too coarse: it only renews every 2 minutes.)
 #
 # The LAN names (*.lan) are served by mino's DNS, so they only resolve at
 # home; away from home a host doesn't even probe.
@@ -58,7 +60,7 @@ let
 
   watch = pkgs.writeShellApplication {
     name = "wg-mesh-watch";
-    runtimeInputs = with pkgs; [ wireguard-tools iputils gawk getent coreutils ];
+    runtimeInputs = with pkgs; [ wireguard-tools iputils gawk getent coreutils util-linux ];
     text = ''
       IF=${cfg.interface}
       RELAY_HOST=${cfg.relay.host}
@@ -67,7 +69,13 @@ let
       SETTLE=${toString cfg.watch.settle}
       PROBE=${toString cfg.watch.probeEvery}
       STATE=/run/wg-mesh
+      # WG_MESH_RECHECK=1 (wg-mesh-recheck, on network changes): skip the
+      # settle/backoff waits and test LAN paths right now.
+      RECHECK=''${WG_MESH_RECHECK:-0}
       mkdir -p "$STATE"
+      # The timer and recheck units can overlap; one at a time.
+      exec 9>"$STATE/lock"
+      flock 9
       now=$(date +%s)
 
       relay_ips=$(getent ahosts "$RELAY_HOST" | awk '{print $1}' | sort -u || true)
@@ -80,14 +88,24 @@ let
         wg set "$IF" peer "$2" remove
         wg set "$IF" peer "$2" allowed-ips "$3/32" endpoint "$4" persistent-keepalive 25
         echo "$now" > "$STATE/$1.switched"
+        echo 0 > "$STATE/$1.rx"
+        echo "$now" > "$STATE/$1.rxchanged"
         echo "$1: endpoint -> $4"
       }
 
       check() { # name pubkey ip lanhost lanport
         local name=$1 pk=$2 ip=$3 lanhost=$4 lanport=$5
-        local hs ep switched lastprobe backoff on_relay=0 alive=0 lanip
-        hs=$(wg show "$IF" latest-handshakes | awk -v k="$pk" '$1==k{print $2}')
+        local rx lastrx rxchanged ep switched lastprobe backoff tried on_relay=0 alive=0 lanip
+        rx=$(wg show "$IF" transfer | awk -v k="$pk" '$1==k{print $2}')
+        rx=''${rx:-0}
         ep=$(wg show "$IF" endpoints | awk -v k="$pk" '$1==k{print $2}')
+        lastrx=$(cat "$STATE/$name.rx" 2>/dev/null || echo -1)
+        rxchanged=$(cat "$STATE/$name.rxchanged" 2>/dev/null || echo 0)
+        if [ "$rx" != "$lastrx" ]; then
+          echo "$rx" > "$STATE/$name.rx"
+          echo "$now" > "$STATE/$name.rxchanged"
+          rxchanged=$now
+        fi
         switched=$(cat "$STATE/$name.switched" 2>/dev/null || echo 0)
         lastprobe=$(cat "$STATE/$name.probed" 2>/dev/null || echo 0)
         backoff=$(cat "$STATE/$name.backoff" 2>/dev/null || echo "$PROBE")
@@ -97,9 +115,27 @@ let
            && grep -qxF "$(ep_ip "$ep")" <<<"$relay_ips"; then
           on_relay=1
         fi
-        if [ -n "$hs" ] && [ "$hs" -gt 0 ] && [ $((now - hs)) -lt "$STALE" ]; then
+        if [ "$rx" -gt 0 ] && [ $((now - rxchanged)) -lt "$STALE" ]; then
           alive=1
         fi
+
+        if [ "$RECHECK" = 1 ]; then
+          if [ "$on_relay" = 0 ] && [ -n "$ep" ] && [ "$ep" != "(none)" ]; then
+            # On the LAN: is that address still there?
+            ping -c2 -W1 "$(ep_ip "$ep")" >/dev/null 2>&1 && return 0
+            set_peer "$name" "$pk" "$ip" "$RELAY_HOST:$RELAY_PORT"
+          else
+            echo "$now" > "$STATE/$name.probed"
+            echo "$PROBE" > "$STATE/$name.backoff"
+            lanip=$(getent ahostsv4 "$lanhost" | awk 'NR==1{print $1}' || true)
+            if [ -n "$lanip" ] && ping -c1 -W1 "$lanip" >/dev/null 2>&1; then
+              echo "$now" > "$STATE/$name.tried-lan"
+              set_peer "$name" "$pk" "$ip" "$lanip:$lanport"
+            fi
+          fi
+          return 0
+        fi
+
         # Just switched: give the handshake time before judging.
         [ $((now - switched)) -lt "$SETTLE" ] && return 0
 
@@ -159,6 +195,10 @@ in
       enable = mkEnableOption "the wpex relay on this host";
       host = mkOption { type = types.str; default = "6bit.com"; };
       port = mkOption { type = types.port; default = 51822; };
+      package = mkOption {
+        type = types.package;
+        default = pkgs.callPackage ../../packages/tools/wpex.nix { };
+      };
       broadcastRate = mkOption {
         type = types.ints.unsigned;
         default = 20;
@@ -167,7 +207,7 @@ in
     };
 
     watch = {
-      staleAfter = mkOption { type = types.int; default = 180; description = "Seconds without a handshake before a LAN path counts as dead (keepalive 25s, rekey 120s)."; };
+      staleAfter = mkOption { type = types.int; default = 60; description = "Seconds with nothing received before a path counts as dead (peers keep alive every 25s)."; };
       settle = mkOption { type = types.int; default = 30; description = "Seconds after a switch before judging it."; };
       probeEvery = mkOption { type = types.int; default = 300; description = "Base interval for trying the LAN while on the relay."; };
     };
@@ -226,6 +266,31 @@ in
           ExecStart = lib.getExe watch;
         };
       };
+      systemd.services.wg-mesh-recheck = mkIf (watched != { }) {
+        description = "Re-test ${cfg.interface} LAN paths after a network change";
+        after = [ "wireguard-${cfg.interface}.service" ];
+        requires = [ "wireguard-${cfg.interface}.service" ];
+        environment.WG_MESH_RECHECK = "1";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = lib.getExe watch;
+        };
+      };
+      # Roaming hosts: re-test as soon as NetworkManager brings a network up
+      # or renews DHCP (also how a resume at a new location shows up),
+      # instead of waiting staleAfter for the receive counter to go quiet.
+      networking.networkmanager.dispatcherScripts =
+        lib.optional (config.networking.networkmanager.enable && watched != { }) {
+          type = "basic";
+          source = pkgs.writeShellScript "wg-mesh-dispatch" ''
+            [ "$1" = "${cfg.interface}" ] && exit 0
+            case "$2" in
+              up|dhcp4-change|dhcp6-change|connectivity-change)
+                ${config.systemd.package}/bin/systemctl start --no-block wg-mesh-recheck.service ;;
+            esac
+          '';
+        };
+
       systemd.timers.wg-mesh-watch = mkIf (watched != { }) {
         wantedBy = [ "timers.target" ];
         timerConfig = {
@@ -243,7 +308,7 @@ in
         after = [ "network.target" ];
         serviceConfig = {
           ExecStart = lib.escapeShellArgs ([
-            (lib.getExe pkgs.mynix.wpex)
+            (lib.getExe cfg.relay.package)
             "--port" (toString cfg.relay.port)
             "--broadcast-rate" (toString cfg.relay.broadcastRate)
           ] ++ lib.concatMap (h: [ "--allow" h.publicKey ]) (lib.attrValues enrolled));

@@ -284,7 +284,11 @@
   flake-parts.lib.mkFlake { inherit inputs; } {
     systems = [ "x86_64-linux" "aarch64-linux" ];
 
-    perSystem = { pkgs, system, ... }: {
+    perSystem = { pkgs, system, lib, ... }: {
+      checks = lib.optionalAttrs (system == "x86_64-linux") {
+        wg-mesh = pkgs.testers.runNixOSTest ./tests/wg-mesh.nix;
+      };
+
       # A shell interface with useful tools for modifying and realizing mynix
       devShells.default = pkgs.mkShell{ #def.devShell
         packages = with pkgs; [
