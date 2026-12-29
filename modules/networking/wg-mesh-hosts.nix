@@ -18,6 +18,7 @@
   };
   kago = {
     ip = "10.101.0.2";
+    publicKey = "xRs6DGA+ZrYiRVdxjxCVoVCW5Gsk4+utybZ9kGMK9xE=";
   };
   signi = {
     ip = "10.101.0.3";
