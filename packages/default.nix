@@ -25,6 +25,7 @@ in
     cc-prism = pkgs.callPackage ./tools/cc-prism.nix {};
     itunes-backup-explorer = pkgs.callPackage ./tools/itunes-backup-explorer.nix {};
     prosody-filer-s3 = pkgs.callPackage ./tools/prosody-filer-s3.nix {};
+    wpex = pkgs.callPackage ./tools/wpex.nix {};
     tor-librewolf = pkgs.callPackage ./applications/misc/tor-librewolf.nix {};
     inherit kokoro-tts;
     ada-narrator = pkgs.callPackage ./ada-narrator { inherit kokoro-tts; };
