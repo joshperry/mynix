@@ -15,7 +15,10 @@
 # candidate. mDNS isn't authenticated; it only chooses which address to
 # try, and the WireGuard handshake does the authenticating.
 #
-# Peers without a static public endpoint start on the relay (it always
+# Peers without a static public endpoint start with none: nix sets only
+# their key and address, so their units need no DNS (at boot one that ran
+# before the network failed and stayed failed). The watcher picks the path:
+# the LAN if the peer is found on a link, otherwise the relay (it always
 # resolves, wherever the host is). Then, per peer:
 #   - wg-mesh-mdns: a mesh service appearing on a link (a host arriving, or
 #     us arriving somewhere) starts wg-mesh-recheck at once;
@@ -66,9 +69,9 @@ let
       if self.relay then "127.0.0.1:${toString cfg.relay.port}"
       else if h.relay then relayEndpoint
       else if isPublic h then h.endpoint
-      # Another public host waits for the others to dial in.
-      else if isPublic self then null
-      else relayEndpoint;
+      # A public host waits for the others to dial in; between two
+      # non-public hosts the watcher sets the endpoint (LAN or relay).
+      else null;
     persistentKeepalive =
       if isPublic self && !self.relay && !(isPublic h) then null else 25;
   } // lib.optionalAttrs (!self.relay && isPublic h) {
@@ -83,7 +86,8 @@ let
 
   watched = lib.filterAttrs (_: switchable) others;
   # networking.wireguard sets each peer in its own unit, after
-  # network-online.target; it resets the endpoint to the nix-defined one.
+  # network-online.target; a restart removes and re-adds the peer without
+  # an endpoint, and the watcher sets one again.
   peerUnits = map (n: "wireguard-${cfg.interface}-peer-${n}.service") (lib.attrNames watched);
   serviceType = "_wgmesh._udp";
   advertise = !(isPublic self) && self.publicKey != null;
@@ -509,7 +513,8 @@ in
     })
 
     # A peer unit (re)starting -- at boot, or on a switch that changed it --
-    # puts the endpoint back to the relay; re-test right after.
+    # leaves the peer without an endpoint: look for it on the LAN right
+    # away (the watch timer puts it on the relay otherwise).
     (mkIf (cfg.enable && watched != { }) {
       systemd.services = lib.mapAttrs' (n: _: lib.nameValuePair "wireguard-${cfg.interface}-peer-${n}" {
         serviceConfig.ExecStartPost = lib.getExe kick;
