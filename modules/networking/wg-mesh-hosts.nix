@@ -25,5 +25,6 @@
   };
   mantissa = {
     ip = "10.101.0.5";
+    publicKey = "cmGLzE19+Q9bo2pv+DBwA5JufA9E44I69dmzkVOHA0I=";
   };
 }
