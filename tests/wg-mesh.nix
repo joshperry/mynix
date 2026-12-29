@@ -26,6 +26,8 @@ let
     relay = { priv = "4EkHwOc8WnM+4P463JawLOV1I+y5sTmuKHPqx/XDnVE="; pub = "SMEz//uXM2eouRTYU4RVn/7JI5jDuXvpFg2G1MWaJ2M="; };
     a     = { priv = "aPjiWTgt1SdLTJK7j1ENfPMqACBofkI61gpkNJIQbEY="; pub = "5v9m77wokliEz3aSJR7902pt1EdEYyfjB1cv5UpnvF4="; };
     b     = { priv = "6I3EHEe+++MV7/VICroDtnC4HhIlMhzj06hMRjGZM3M="; pub = "9//8llT4YOZZqyFrkTgpWO/uPtZrqFa/CUzlKq0JmDA="; };
+    # Enrolled on the relay mid-test; no machine runs it.
+    c     = { pub = "wZyDp4KrR0hbknJ04GggcMN4gqDsBTX8ghiFM/3IWU4="; };
   };
 
   # The driver numbers nodes alphabetically: a=1, b=2, relay=3, and gives
@@ -61,7 +63,14 @@ in
   name = "wg-mesh";
 
   nodes = {
-    relay = node "relay" [ 1 ] { mynix.wgMesh.relay.enable = true; };
+    relay = node "relay" [ 1 ] ({ lib, ... }: {
+      mynix.wgMesh.relay.enable = true;
+      # Enrolling a host: the same table plus c (merged with the mkForce'd
+      # table above, at the same priority).
+      specialisation.enroll.configuration.mynix.wgMesh.hosts = lib.mkForce {
+        c = { ip = "10.101.0.4"; publicKey = keys.c.pub; };
+      };
+    });
     a = node "a" [ 1 2 ] { services.avahi.settings.server.allow-interfaces = [ "eth2" ]; };
     b = node "b" [ 1 2 ] { services.avahi.settings.server.allow-interfaces = [ "eth2" ]; };
   };
@@ -94,6 +103,26 @@ in
         RELAY_PUB = "${keys.relay.pub}"
         wait_endpoint(a, RELAY_PUB, ":51822$", 5)
         wait_endpoint(b, RELAY_PUB, ":51822$", 5)
+
+    with subtest("enrolling a host reloads wpex; relayed sessions survive"):
+        # A restart would empty wpex's session table: a's and b's sessions
+        # with the relay host (always through wpex) would stop passing
+        # until they handshake again, and wpex would log their transport
+        # data as for an unknown receiver.
+        pid = relay.succeed("systemctl show -p MainPID --value wpex").strip()
+        since = relay.succeed("date +%s").strip()
+        relay.succeed("/run/booted-system/specialisation/enroll/bin/switch-to-configuration test")
+        relay.succeed("grep -qxF '${keys.c.pub}' /etc/wpex/allow")
+        relay.wait_until_succeeds("journalctl -u wpex -o cat | grep -q 'reloaded allowed keys.*allowed_keys=4'", timeout=10)
+        assert relay.succeed("systemctl show -p MainPID --value wpex").strip() == pid, "wpex was restarted"
+        a.succeed("ping -c3 -W1 10.101.0.1")
+        b.succeed("ping -c3 -W1 10.101.0.1")
+        # ...and removing it again.
+        relay.succeed("/run/booted-system/bin/switch-to-configuration test")
+        relay.wait_until_succeeds("journalctl -u wpex -o cat | grep -q 'reloaded allowed keys.*allowed_keys=3'", timeout=10)
+        assert relay.succeed("systemctl show -p MainPID --value wpex").strip() == pid, "wpex was restarted"
+        a.succeed("ping -c3 -W1 10.101.0.1")
+        relay.fail(f"journalctl -u wpex --since @{since} -o cat | grep 'unknown receiver'")
 
     with subtest("mesh hosts resolve by name"):
         a.succeed("getent hosts b.mesh.internal | grep -q '^10.101.0.3 '")

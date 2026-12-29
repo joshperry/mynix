@@ -545,16 +545,27 @@ in
     })
 
     (mkIf (cfg.relay.enable && enrolled != { }) {
+      # The allowlist is a file, not flags: enrolling a host changes only the
+      # file, and the switch reloads wpex (SIGHUP) instead of restarting it.
+      # A restart empties wpex's session table, so every relayed session
+      # has to handshake again and a host that isn't initiating stays
+      # unreachable through the relay until it does (kago: ~2 minutes).
+      environment.etc."wpex/allow".text = lib.concatStrings (lib.mapAttrsToList
+        (n: h: "# ${n}\n${h.publicKey}\n") enrolled);
+
       systemd.services.wpex = {
         description = "WireGuard relay for the mesh (forwards ciphertext by session index)";
         wantedBy = [ "multi-user.target" ];
         after = [ "network.target" ];
+        reloadTriggers = [ config.environment.etc."wpex/allow".source ];
         serviceConfig = {
-          ExecStart = lib.escapeShellArgs ([
+          ExecStart = lib.escapeShellArgs [
             (lib.getExe cfg.relay.package)
             "--port" (toString cfg.relay.port)
             "--broadcast-rate" (toString cfg.relay.broadcastRate)
-          ] ++ lib.concatMap (h: [ "--allow" h.publicKey ]) (lib.attrValues enrolled));
+            "--allow-file" "/etc/wpex/allow"
+          ];
+          ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
           DynamicUser = true;
           Restart = "on-failure";
           # Plain UDP socket on an unprivileged port; nothing else needed.

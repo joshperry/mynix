@@ -103,7 +103,7 @@ WireGuard message carries:
   forwards by it.
 - **Handshake initiations** have no receiver index yet. What they do carry is
   `mac1`, keyed to the *recipient's* public key, so wpex (which knows every
-  enrolled key from `--allow`) can tell who an initiation is for.
+  enrolled key from its allowlist) can tell who an initiation is for.
 
 **Directed forwarding.** wpex learns which address each public key is at from
 the handshakes it relays, so an initiation goes only to its recipient:
@@ -120,14 +120,24 @@ the handshakes it relays, so an initiation goes only to its recipient:
 An initiation for a key with no confirmed address, or one whose last directed
 initiation went unanswered (the recipient moved), falls back to wpex's old
 behaviour: copy it to every known address. `--broadcast-rate` still caps that
-fallback. Without `--allow` wpex can't match keys and always broadcasts, but
-the module always passes the allowlist.
+fallback. Without an allowlist wpex can't match keys and always broadcasts,
+but the module always gives it one.
 
 Before this, every initiation went to every connected host. That gave an
 attacker able to pass the cookie check an amplification factor equal to the
 host count, and every host saw (and dropped) every other pair's handshakes.
 
-The fork with this change is `github.com/nuketownada/wpex`, packaged in
+**Reloading keys.** The allowlist is `/etc/wpex/allow`, one key per line,
+written from the host table (`--allow-file`). When a switch changes it, the
+unit is reloaded, not restarted: wpex re-reads the file on SIGHUP and swaps
+the keys in place, keeping its session table. A restart would empty that
+table, and every relayed session would have to handshake again; a host that
+isn't initiating stays unreachable through the relay until it does (kago took
+about 2 minutes). A file that fails to parse or has no keys is rejected and
+the old keys stay in use, since an empty allowlist makes wpex an open relay.
+
+Both changes, plus Go 1.27 and current dependencies, are on the `nuketown`
+branch of `github.com/nuketownada/wpex`, packaged in
 `packages/tools/wpex.nix`.
 
 ## Why it is built this way
@@ -136,9 +146,9 @@ The fork with this change is `github.com/nuketownada/wpex`, packaged in
   WireGuard packets by session index, so relayed traffic stays end-to-end
   encrypted between the two hosts. liver only ever sees ciphertext and holds no
   keys but its own.
-- **The relay has an allowlist.** wpex without `--allow` will relay for anyone,
-  which makes it an open amplifier. The module passes every enrolled key, and
-  doesn't start wpex at all until at least one host is enrolled.
+- **The relay has an allowlist.** wpex without one will relay for anyone,
+  which makes it an open amplifier. The module gives it every enrolled key,
+  and doesn't start wpex at all until at least one host is enrolled.
 - **Keepalives don't prove a path, so ping before demoting.** Every peer sends
   keepalives every 25s, which keeps NAT mappings and wpex's session table
   fresh. But WireGuard restarts the keepalive timer on packets *received* as
@@ -175,8 +185,8 @@ last probe, and the backoff.
    mesh on it, and switch. The private key is generated in `stateDir`, which
    must persist.
 2. Copy `<stateDir>/mesh0.pub` (world-readable) into its `publicKey`.
-3. Redeploy liver and every enrolled host. A new key restarts wpex, so relayed
-   sessions handshake again.
+3. Redeploy liver and every enrolled host. On liver the new key reloads wpex;
+   relayed sessions carry on.
 
 Hosts with `publicKey = null` are left out everywhere, both as peers and from
 the relay's allowlist.
@@ -217,22 +227,25 @@ nix run .#checks.x86_64-linux.wg-mesh.driverInteractive
 `nix flake check` runs it as well. Subtests, in order:
 
 1. everyone reaches the relay host through wpex
-2. mesh hosts resolve by name
-3. a and b advertise and find each other by mDNS
-4. a and b promote each other to the LAN, quicker than the timer could
-5. LAN traffic doesn't touch the relay (tcpdump on the relay sees no transport
+2. enrolling a host reloads wpex (same process, new key in the allow
+   file) and sessions already running through it keep passing; removing it
+   again does the same
+3. mesh hosts resolve by name
+4. a and b advertise and find each other by mDNS
+5. a and b promote each other to the LAN, quicker than the timer could
+6. LAN traffic doesn't touch the relay (tcpdump on the relay sees no transport
    packets)
-6. an idle LAN pair stays on the LAN for 140s, more than twice `staleAfter`
+7. an idle LAN pair stays on the LAN for 140s, more than twice `staleAfter`
    (the keepalive-asymmetry regression)
-7. b leaves home: both fall back to the relay (timer)
-8. relayed traffic passes through wpex as ciphertext only (no ICMP visible on
+8. b leaves home: both fall back to the relay (timer)
+9. relayed traffic passes through wpex as ciphertext only (no ICMP visible on
    the relay)
-9. b comes home: mDNS brings both back to the LAN
-10. fast fallback through `wg-mesh-recheck` (what the NetworkManager hook does)
-11. back home again, driven by mDNS with no manual trigger
-12. relay name can't be resolved: the peer is kept, and the cached address is
+10. b comes home: mDNS brings both back to the LAN
+11. fast fallback through `wg-mesh-recheck` (what the NetworkManager hook does)
+12. back home again, driven by mDNS with no manual trigger
+13. relay name can't be resolved: the peer is kept, and the cached address is
     used
-13. only the host that moved rechecks; the one that stayed follows within
+14. only the host that moved rechecks; the one that stayed follows within
     seconds
 
 When you change the watcher, add a subtest that fails on the old behaviour
