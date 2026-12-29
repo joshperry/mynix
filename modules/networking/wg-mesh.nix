@@ -412,7 +412,13 @@ in
       }) watched;
     })
 
-    (mkIf cfg.relay.enable {
+    # Without an allowlist wpex relays for anyone (an open amplifier), so it
+    # only runs once at least one host is enrolled.
+    (mkIf (cfg.relay.enable && enrolled == { }) {
+      warnings = [ "wgMesh: relay not started until a host in wg-mesh-hosts.nix has a publicKey" ];
+    })
+
+    (mkIf (cfg.relay.enable && enrolled != { }) {
       systemd.services.wpex = {
         description = "WireGuard relay for the mesh (forwards ciphertext by session index)";
         wantedBy = [ "multi-user.target" ];

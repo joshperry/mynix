@@ -29,4 +29,11 @@
   };
 
   networking.firewall.allowedUDPPorts = [ 51820 ];
+
+  # The mesh (modules/networking/wg-mesh.nix): liver is its public host and
+  # runs the wpex relay. wg0 above stays until kago and signi move over.
+  mynix.wgMesh = {
+    enable = true;
+    relay.enable = true;
+  };
 }

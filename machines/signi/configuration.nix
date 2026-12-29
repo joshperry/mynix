@@ -618,6 +618,13 @@ in {
   };
 
 
+  # WireGuard mesh (modules/networking/wg-mesh.nix). / is tmpfs, so the
+  # key lives on /persist.
+  mynix.wgMesh = {
+    enable = true;
+    stateDir = "/persist/var/lib/wireguard";
+  };
+
   # Impermanence mappings
   environment.persistence."/persist" = {
     hideMounts = true;
