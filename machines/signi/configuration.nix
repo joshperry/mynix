@@ -198,7 +198,12 @@ in {
           # josh's key, so ada can encrypt to it (sops PGP recipient) and
           # verify his signatures. Ultimate trust makes it valid without a
           # certification from ada's own key; he is her operator.
-          publicKeys = [{ source = ./josh-gpg-public.asc; trust = "ultimate"; }];
+          # ada's own key (secret half imported from sops below) needs the
+          # same, or her signatures verify as [unknown].
+          publicKeys = [
+            { source = ./josh-gpg-public.asc; trust = "ultimate"; }
+            { source = ./ada-gpg-public.asc; trust = "ultimate"; }
+          ];
         };
         programs.git.signing.key = "6CD1AEABA566EC82";
         # ssh-agent for SSH (GPG agent handles signing only, not SSH)
