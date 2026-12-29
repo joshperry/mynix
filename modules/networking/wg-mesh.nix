@@ -34,9 +34,14 @@
 # endpoint to wherever authenticated packets arrive from.
 #
 # Every peer keeps alive every 25s: it keeps NAT mappings and wpex's session
-# table fresh, and means a working path receives something at least every
-# 25s, so a receive counter that stops moving means "path is dead", not
-# "idle". (The handshake time is too coarse: it only renews every 2 minutes.)
+# table fresh. But WireGuard restarts a peer's keepalive timer on packets
+# received as well as sent, so between two idle hosts only one ends up
+# sending: the other's receive counter moves, its own can stand still on a
+# working path (kago and mantissa flapped LAN<->relay every ~2 minutes on
+# exactly this). So a LAN receive counter quiet for staleAfter is only a
+# suspicion: the watcher pings the peer's mesh address through the tunnel,
+# and only a missing reply means "path is dead". (The handshake time is too
+# coarse: it only renews every 2 minutes.)
 #
 # Enrolling a host: enable it, switch, then copy <stateDir>/mesh0.pub into
 # its entry in wg-mesh-hosts.nix. Hosts with publicKey = null are left out
@@ -263,6 +268,10 @@ let
           elif [ "$alive" = 0 ]; then
             to_relay "$name" "$pk" "$ip"
           fi
+        elif [ "$alive" = 0 ] && ping -c2 -W1 "$ip" >/dev/null 2>&1; then
+          # Quiet, not dead: only one side of a pair sends keepalives (see
+          # the top), and the reply moved our receive counter.
+          return 0
         elif [ "$alive" = 0 ]; then
           # LAN path dead. If we only just tried it, back off further probes.
           tried=$(cat "$STATE/$name.tried-lan" 2>/dev/null || echo 0)

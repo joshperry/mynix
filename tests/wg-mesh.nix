@@ -116,6 +116,18 @@ in
         a.execute("ping -c40 -i0.25 10.101.0.3 >/dev/null 2>&1 &")
         relay.fail("timeout 8 tcpdump -ni eth1 -c1 'udp port 51822 and ((ip and udp[8:4] = 0x04000000 and udp[4:2] > 100) or (ip6 and ip6[48:4] = 0x04000000 and ip6[44:2] > 100))'")
 
+    with subtest("an idle LAN pair stays on the LAN"):
+        # Only one side of an idle pair sends keepalives (WireGuard restarts
+        # the timer on received packets too), so the other's receive counter
+        # stands still. Past staleAfter (60s) twice over, neither may fall
+        # back: the watcher's ping through the tunnel proves the path.
+        since = {m: m.succeed("date +%s").strip() for m in (a, b)}
+        a.succeed("sleep 140")
+        wait_endpoint(a, B_PUB, B_LAN, 1)
+        wait_endpoint(b, A_PUB, A_LAN, 1)
+        for m in (a, b):
+            m.fail(f"journalctl -u wg-mesh-watch --since @{since[m]} -o cat | grep 'endpoint ->'")
+
     with subtest("b leaves home: both fall back to the relay"):
         b.succeed("ip link set eth2 down")
         wait_endpoint(a, B_PUB, ":51822", 240)
