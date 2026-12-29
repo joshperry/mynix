@@ -71,6 +71,14 @@ let
       else relayEndpoint;
     persistentKeepalive =
       if isPublic self && !self.relay && !(isPublic h) then null else 25;
+  } // lib.optionalAttrs (!self.relay && isPublic h) {
+    # wg-mesh-watch re-sets only the switchable peers; a public one is set
+    # by its own unit alone, once. Booted before DNS worked (mantissa before
+    # Wi-Fi), wg gave up at once ("Name or service not known", despite
+    # WG_ENDPOINT_RESOLUTION_RETRIES=infinity) and the peer stayed missing
+    # until the next switch. Refresh mode restarts until the name resolves.
+    dynamicEndpointRefreshSeconds = 300;
+    dynamicEndpointRefreshRestartSeconds = 5;
   };
 
   watched = lib.filterAttrs (_: switchable) others;
