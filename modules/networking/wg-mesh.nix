@@ -8,12 +8,23 @@
 # two hosts; liver only sees ciphertext. Every peer is a /32 on every host:
 # falling back changes a peer's *endpoint*, never the routing.
 #
+# LAN discovery is mDNS: every non-public host advertises _wgmesh._udp on
+# its WireGuard port with its public key in the TXT record. A peer found
+# advertising its key on one of our links (and answering a ping, since
+# avahi's cache can outlive a departed host by ~2 minutes) is a LAN
+# candidate. mDNS isn't authenticated; it only chooses which address to
+# try, and the WireGuard handshake does the authenticating.
+#
 # Peers without a static public endpoint start on the relay (it always
-# resolves, wherever the host is). wg-mesh-watch then, per peer:
-#   - on the relay and the peer's LAN name resolves and pings: try the LAN
-#     endpoint; failed attempts back off (probeEvery doubling, up to 1h);
-#   - on the LAN and nothing received for staleAfter seconds: back to the
-#     relay.
+# resolves, wherever the host is). Then, per peer:
+#   - wg-mesh-mdns: a mesh service appearing on a link (a host arriving, or
+#     us arriving somewhere) starts wg-mesh-recheck at once;
+#   - wg-mesh-recheck (also started by NetworkManager on network changes):
+#     relayed peers found on a link are promoted; LAN peers whose address no
+#     longer answers go back to the relay;
+#   - wg-mesh-watch (15s timer, the backstop): on the LAN and nothing
+#     received for staleAfter seconds -> relay; on the relay -> look again
+#     every probeEvery (doubling after failed LAN attempts, up to 1h).
 # Switching removes and re-adds the peer, which drops the session and forces
 # a fresh handshake over the new path (wpex can only route a session whose
 # handshake it saw). WireGuard's own roaming then moves the other side's
@@ -23,9 +34,6 @@
 # table fresh, and means a working path receives something at least every
 # 25s, so a receive counter that stops moving means "path is dead", not
 # "idle". (The handshake time is too coarse: it only renews every 2 minutes.)
-#
-# The LAN names (*.lan) are served by mino's DNS, so they only resolve at
-# home; away from home a host doesn't even probe.
 #
 # Enrolling a host: enable it, switch, then copy <stateDir>/mesh0.pub into
 # its entry in wg-mesh-hosts.nix. Hosts with publicKey = null are left out
@@ -40,9 +48,8 @@ let
 
   relayEndpoint = "${cfg.relay.host}:${toString cfg.relay.port}";
   isPublic = h: h.endpoint != null;
-  # Switchable: both at the same site and the peer has a LAN endpoint.
-  switchable = h: !(isPublic h) && h.lanEndpoint != null
-    && self.site != null && h.site == self.site;
+  # Any two non-public hosts may meet on a LAN.
+  switchable = h: !(isPublic self) && !(isPublic h);
 
   peerFor = name: h: {
     inherit name;
@@ -57,10 +64,25 @@ let
   };
 
   watched = lib.filterAttrs (_: switchable) others;
+  # networking.wireguard sets each peer in its own unit, after
+  # network-online.target; it resets the endpoint to the nix-defined one.
+  peerUnits = map (n: "wireguard-${cfg.interface}-peer-${n}.service") (lib.attrNames watched);
+  serviceType = "_wgmesh._udp";
+  advertise = !(isPublic self) && self.publicKey != null;
+
+  # Request a recheck: flag it, then start the unit (--wait: until done).
+  kick = pkgs.writeShellScriptBin "wg-mesh-recheck" ''
+    mkdir -p /run/wg-mesh
+    touch /run/wg-mesh/pending
+    if [ "''${1:-}" = --wait ]; then
+      exec ${config.systemd.package}/bin/systemctl start wg-mesh-recheck.service
+    fi
+    exec ${config.systemd.package}/bin/systemctl start --no-block wg-mesh-recheck.service
+  '';
 
   watch = pkgs.writeShellApplication {
     name = "wg-mesh-watch";
-    runtimeInputs = with pkgs; [ wireguard-tools iputils gawk getent coreutils util-linux ];
+    runtimeInputs = with pkgs; [ wireguard-tools iputils gawk getent coreutils util-linux avahi ];
     text = ''
       IF=${cfg.interface}
       RELAY_HOST=${cfg.relay.host}
@@ -84,6 +106,28 @@ let
       ep_ip()   { local e=$1; e=''${e%:*}; e=''${e#[}; echo "''${e%]}"; }
       ep_port() { echo "''${1##*:}"; }
 
+      # Endpoint of a peer advertising this key on one of our links, if it
+      # also answers a ping. avahi's protocol column is the family the
+      # service was seen on, not the family of the resolved address, so pick
+      # by the address: IPv4 first, else a global IPv6 (link-local would
+      # need a %scope).
+      mdns_cache=""
+      lan_addr() { # pubkey
+        local addr
+        if [ -z "$mdns_cache" ]; then
+          mdns_cache=$(avahi-browse -rpt ${serviceType} 2>/dev/null || true)
+          mdns_cache=''${mdns_cache:-none}
+        fi
+        addr=$(awk -F';' -v k="\"key=$1\"" -v skip="$IF" '
+          $1=="=" && $2!=skip && index($10, k) {
+            if ($8 ~ /^[0-9.]+$/) { print $8 ":" $9; found=1; exit }
+            if (v6 == "" && $8 ~ /:/ && $8 !~ /^fe80/) v6 = "[" $8 "]:" $9
+          }
+          END { if (!found && v6 != "") print v6 }' <<<"$mdns_cache")
+        [ -n "$addr" ] && ping -c1 -W1 "$(ep_ip "$addr")" >/dev/null 2>&1 && echo "$addr"
+        return 0
+      }
+
       set_peer() { # name pubkey ip endpoint
         wg set "$IF" peer "$2" remove
         wg set "$IF" peer "$2" allowed-ips "$3/32" endpoint "$4" persistent-keepalive 25
@@ -93,9 +137,9 @@ let
         echo "$1: endpoint -> $4"
       }
 
-      check() { # name pubkey ip lanhost lanport
-        local name=$1 pk=$2 ip=$3 lanhost=$4 lanport=$5
-        local rx lastrx rxchanged ep switched lastprobe backoff tried on_relay=0 alive=0 lanip
+      check() { # name pubkey ip
+        local name=$1 pk=$2 ip=$3
+        local rx lastrx rxchanged ep switched lastprobe backoff tried on_relay=0 alive=0 lan
         rx=$(wg show "$IF" transfer | awk -v k="$pk" '$1==k{print $2}')
         rx=''${rx:-0}
         ep=$(wg show "$IF" endpoints | awk -v k="$pk" '$1==k{print $2}')
@@ -127,10 +171,10 @@ let
           else
             echo "$now" > "$STATE/$name.probed"
             echo "$PROBE" > "$STATE/$name.backoff"
-            lanip=$(getent ahostsv4 "$lanhost" | awk 'NR==1{print $1}' || true)
-            if [ -n "$lanip" ] && ping -c1 -W1 "$lanip" >/dev/null 2>&1; then
+            lan=$(lan_addr "$pk")
+            if [ -n "$lan" ]; then
               echo "$now" > "$STATE/$name.tried-lan"
-              set_peer "$name" "$pk" "$ip" "$lanip:$lanport"
+              set_peer "$name" "$pk" "$ip" "$lan"
             fi
           fi
           return 0
@@ -142,10 +186,10 @@ let
         if [ "$on_relay" = 1 ] || [ -z "$ep" ] || [ "$ep" = "(none)" ]; then
           [ "$alive" = 1 ] && [ $((now - lastprobe)) -lt "$backoff" ] && return 0
           echo "$now" > "$STATE/$name.probed"
-          lanip=$(getent ahostsv4 "$lanhost" | awk 'NR==1{print $1}' || true)
-          if [ -n "$lanip" ] && ping -c1 -W1 "$lanip" >/dev/null 2>&1; then
+          lan=$(lan_addr "$pk")
+          if [ -n "$lan" ]; then
             echo "$now" > "$STATE/$name.tried-lan"
-            set_peer "$name" "$pk" "$ip" "$lanip:$lanport"
+            set_peer "$name" "$pk" "$ip" "$lan"
           elif [ "$alive" = 0 ]; then
             set_peer "$name" "$pk" "$ip" "$RELAY_HOST:$RELAY_PORT"
           fi
@@ -164,10 +208,27 @@ let
         fi
       }
 
-      ${lib.concatStrings (lib.mapAttrsToList (name: h:
-        let lan = lib.splitString ":" h.lanEndpoint; in ''
-          check ${lib.escapeShellArgs [ name h.publicKey h.ip (lib.head lan) (lib.last lan) ]} || echo "${name}: check failed" >&2
+      run_all() {
+        now=$(date +%s)
+        mdns_cache=""
+        ${lib.concatStrings (lib.mapAttrsToList (name: h: ''
+          check ${lib.escapeShellArgs [ name h.publicKey h.ip ]} || echo "${name}: check failed" >&2
         '') watched)}
+      }
+
+      if [ "$RECHECK" = 1 ]; then
+        # A request that arrived while we ran (systemctl start joins a
+        # running job instead of queueing another) left a fresh flag: go
+        # again, so a network change is never judged by a pass that began
+        # before it.
+        while :; do
+          rm -f "$STATE/pending"
+          run_all
+          [ -e "$STATE/pending" ] || break
+        done
+      else
+        run_all
+      fi
     '';
   };
 in
@@ -223,12 +284,6 @@ in
             default = null;
             description = "Static public host:port. Such a host is always dialed directly.";
           };
-          site = mkOption { type = types.nullOr types.str; default = null; };
-          lanEndpoint = mkOption {
-            type = types.nullOr types.str;
-            default = null;
-            description = "host:port on the site LAN, tried when both ends are at the same site.";
-          };
         };
       });
     };
@@ -259,7 +314,7 @@ in
 
       systemd.services.wg-mesh-watch = mkIf (watched != { }) {
         description = "Move ${cfg.interface} peers between LAN and relay endpoints";
-        after = [ "wireguard-${cfg.interface}.service" ];
+        after = [ "wireguard-${cfg.interface}.service" ] ++ peerUnits;
         requires = [ "wireguard-${cfg.interface}.service" ];
         serviceConfig = {
           Type = "oneshot";
@@ -268,7 +323,7 @@ in
       };
       systemd.services.wg-mesh-recheck = mkIf (watched != { }) {
         description = "Re-test ${cfg.interface} LAN paths after a network change";
-        after = [ "wireguard-${cfg.interface}.service" ];
+        after = [ "wireguard-${cfg.interface}.service" ] ++ peerUnits;
         requires = [ "wireguard-${cfg.interface}.service" ];
         environment.WG_MESH_RECHECK = "1";
         serviceConfig = {
@@ -286,10 +341,58 @@ in
             [ "$1" = "${cfg.interface}" ] && exit 0
             case "$2" in
               up|dhcp4-change|dhcp6-change|connectivity-change)
-                ${config.systemd.package}/bin/systemctl start --no-block wg-mesh-recheck.service ;;
+                ${lib.getExe kick} ;;
             esac
           '';
         };
+
+      # Advertise this host on its links, and watch for others arriving.
+      services.avahi = mkIf (advertise || watched != { }) {
+        enable = true;
+        settings = {
+          publish.disable-publishing = false;
+          # SRV targets resolve to the host's address records.
+          publish.publish-addresses = true;
+          # avahi skips point-to-point links anyway; discovery over the mesh
+          # itself would be circular.
+          server.deny-interfaces = [ cfg.interface ];
+        };
+        extraServiceFiles.wgmesh = mkIf advertise ''
+          <?xml version="1.0" standalone='no'?>
+          <!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+          <service-group>
+            <name replace-wildcards="yes">%h wgmesh</name>
+            <service>
+              <type>${serviceType}</type>
+              <port>${toString cfg.port}</port>
+              <txt-record>key=${self.publicKey}</txt-record>
+              <txt-record>ip=${self.ip}</txt-record>
+            </service>
+          </service-group>
+        '';
+      };
+
+      environment.systemPackages = lib.optional (watched != { }) kick;
+
+      systemd.services.wg-mesh-mdns = mkIf (watched != { }) {
+        description = "Re-test ${cfg.interface} LAN paths when a mesh host appears on a link";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "avahi-daemon.service" "wireguard-${cfg.interface}.service" ] ++ peerUnits;
+        requires = [ "avahi-daemon.service" ];
+        path = [ pkgs.avahi config.systemd.package ];
+        # -l: ignore our own advertisement. "+" lines are new services; a
+        # departure ("-") can lag a vanished host by minutes, so demotion is
+        # left to the receive counter and NetworkManager.
+        script = ''
+          avahi-browse -pl ${serviceType} | while IFS= read -r line; do
+            case "$line" in
+              +*) ${lib.getExe kick} ;;
+            esac
+          done
+        '';
+        serviceConfig.Restart = "always";
+        serviceConfig.RestartSec = 5;
+      };
 
       systemd.timers.wg-mesh-watch = mkIf (watched != { }) {
         wantedBy = [ "timers.target" ];
@@ -299,6 +402,14 @@ in
           AccuracySec = "1s";
         };
       };
+    })
+
+    # A peer unit (re)starting -- at boot, or on a switch that changed it --
+    # puts the endpoint back to the relay; re-test right after.
+    (mkIf (cfg.enable && watched != { }) {
+      systemd.services = lib.mapAttrs' (n: _: lib.nameValuePair "wireguard-${cfg.interface}-peer-${n}" {
+        serviceConfig.ExecStartPost = lib.getExe kick;
+      }) watched;
     })
 
     (mkIf cfg.relay.enable {

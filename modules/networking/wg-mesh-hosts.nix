@@ -4,6 +4,9 @@
 #
 # publicKey: add once the host has enabled the mesh and its
 # <stateDir>/mesh0.pub has been copied here.
+#
+# No LAN addresses: hosts find each other on a shared link by mDNS. Only a
+# host with a static public endpoint (liver) lists one.
 {
   liver = {
     ip = "10.101.0.1";
@@ -11,22 +14,14 @@
   };
   kago = {
     ip = "10.101.0.2";
-    site = "home";
-    lanEndpoint = "kago.lan:51821";
   };
   signi = {
     ip = "10.101.0.3";
-    site = "home";
-    lanEndpoint = "signi.lan:51821";
   };
   mino = {
     ip = "10.101.0.4";
-    site = "home";
-    lanEndpoint = "mino.lan:51821";
   };
   mantissa = {
     ip = "10.101.0.5";
-    site = "home";
-    lanEndpoint = "mantissa.lan:51821";
   };
 }
