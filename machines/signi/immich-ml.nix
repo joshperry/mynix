@@ -1,14 +1,16 @@
 { config, pkgs, lib, ... }:
 
-# TEMP: run immich machine learning on signi's GPU for liver's bulk import,
-# then go back to liver's CPU ML. Nothing here starts on boot:
+# Immich machine learning on signi's GPU, on demand for liver's big imports
+# (liver's CPU ML handles the trickle otherwise). Nothing here starts on
+# boot:
 #
 #   sudo systemctl start immich-ml
 #   sudo systemctl stop immich-ml
 #
-# On liver, Admin → Machine Learning → URLs: put http://signi.mesh.internal:3003 first
-# and keep http://localhost:3003 (liver's own ML) second. Immich health-checks
-# the list, so when signi is away it falls back to liver by itself.
+# On liver, Admin → Machine Learning → URLs (set once, leave it): put
+# http://signi.mesh.internal:3003 first and keep http://localhost:3003
+# (liver's own ML) second. Immich health-checks the list, so whenever this
+# isn't running (or signi is away) it falls back to liver by itself.
 #
 # Traffic: per asset, the ~376K preview JPEG is POSTed once per task (CLIP,
 # faces, OCR), ~1.1M liver→signi. The replies are small embedding JSON.
@@ -29,7 +31,7 @@
 # (several GB) and the model cache live on /persist.
 # Pulls stage layers in $TMPDIR (default /var/tmp, also on the tmpfs, which
 # filled up on the first try), so that goes to /persist too.
-# To clean up after: drop this file and `rm -rf /persist/immich-ml`.
+# To remove it: drop this file and `rm -rf /persist/immich-ml`.
 let
   image = "ghcr.io/immich-app/immich-machine-learning:v${pkgs.immich.version}-cuda";
   state = "/persist/immich-ml";
