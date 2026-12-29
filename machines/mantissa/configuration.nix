@@ -40,6 +40,37 @@
     tmpfsSize = "8G";
   };
 
+  # The TPM (Nuvoton, TIS) doesn't answer tpm_tis's probe 1.5s into boot
+  # ("probe with driver tpm_tis failed with error -1"); binding it again
+  # after boot works. tpm_tis is built in, so retry the bind here, before
+  # tpm2.target and anything that wants /dev/tpm0 (systemd-creds: libvirt's
+  # secret key).
+  systemd.services.tpm-tis-reprobe = {
+    description = "Probe the TPM again after tpm_tis gave up on it at boot";
+    wantedBy = [ "sysinit.target" ];
+    before = [ "sysinit.target" "tpm2.target" ];
+    after = [ "systemd-udevd.service" ];
+    unitConfig = {
+      DefaultDependencies = false;
+      ConditionPathExists = [ "/sys/bus/platform/devices/MSFT0101:00" "!/sys/bus/platform/devices/MSFT0101:00/driver" ];
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      for i in $(seq 1 30); do
+        if echo MSFT0101:00 > /sys/bus/platform/drivers/tpm_tis/bind 2>/dev/null; then
+          echo "TPM bound on attempt $i"
+          exit 0
+        fi
+        sleep 1
+      done
+      echo "tpm_tis still can't probe the TPM after 30 tries" >&2
+      exit 1
+    '';
+  };
+
   # / is a 2G tmpfs: build in the persisted /var/cache/nix, not /tmp
   systemd.services.nix-daemon = {
     environment.TMPDIR = "/var/cache/nix";
