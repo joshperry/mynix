@@ -5,6 +5,7 @@ keys:
   - &liver_age age1u85f62gvuk0fevmlxvsz74q8zlfdtasqrktfguxcn7q8fak5a3lq09ha7r
   - &mino_age age1c4lf0ka5h87g98z047ljfzp2tuf6gx0csg8aw89xwsderem52fasnuc4td
   - &kago_age age1sjvt3p9mjngnc6yxzx0e05nnlffp8dhu6ydar7j3w6w728hv7grse2p5w6
+  - &mantissa_age age1l7eh8evrd79m5wszmwd8nhh3muxyysx5l5vrl9jz6ugdzadtv45q7a55z2
 
 creation_rules:
   - path_regex: secrets/signi\.yaml$
@@ -44,14 +45,12 @@ creation_rules:
           - *kago_age
           - *ada_age
 
-  # TODO: add &mantissa_age (ssh-to-age of its persisted host key) once
-  # installed, then `sops updatekeys secrets/mantissa.yaml`.
   - path_regex: secrets/mantissa\.yaml$
     key_groups:
       - pgp:
           - *admin_josh
         age:
-          - *ada_age
+          - *mantissa_age
 
   - path_regex: secrets/users/josh\.yaml$
     key_groups:
