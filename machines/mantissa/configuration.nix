@@ -104,6 +104,39 @@
    gid = 1000;
   };
 
+  # ada (signi's agent) for testing the mesh here directly. She reaches
+  # mantissa over the mesh only: sshd's port opens on mesh0 alone, never on
+  # whatever network mantissa has joined.
+  users.users.ada = {
+    uid = 1100;
+    group = "ada";
+    isNormalUser = true;
+    hashedPassword = "!";
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH4wKwiX1fnwB/U4Mc7JT4ddMExopexk0DUSd7Du12Sp ada@signi"
+    ];
+  };
+  users.groups.ada = { gid = 1100; };
+  networking.firewall.interfaces.mesh0.allowedTCPPorts = [ 22 ];
+
+  # Deploying (switch, profile, importing closures built on signi) is
+  # root-equivalent, as on kago and mino. The rest is read-only state plus
+  # the two Wi-Fi networks for failover tests: the phone tether (mars) and
+  # the LAN.
+  nix.settings.trusted-users = [ "root" "josh" "ada" ];
+  security.sudo.extraRules = [{
+    users = [ "ada" ];
+    commands = map (command: { inherit command; options = [ "NOPASSWD" ]; }) [
+      "/nix/store/*/bin/switch-to-configuration"
+      "/run/current-system/sw/bin/nix-env"
+      "/run/current-system/sw/bin/journalctl"
+      "/run/current-system/sw/bin/wg show *"
+      "/run/current-system/sw/bin/wg-mesh-recheck"
+      "/run/current-system/sw/bin/nmcli connection up mars"
+      "/run/current-system/sw/bin/nmcli connection up pretty\\ fly\\ for\\ a\\ wifi"
+    ];
+  }];
+
   ###
   # Which unfree packages to allow
   nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [
@@ -340,7 +373,7 @@
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
       AuthenticationMethods = "publickey";
-      AllowUsers = [ "josh" ];
+      AllowUsers = [ "josh" "ada" ];
       X11Forwarding = false;
     };
   };
