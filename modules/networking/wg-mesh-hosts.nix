@@ -7,6 +7,8 @@
 #
 # No LAN addresses: hosts find each other on a shared link by mDNS. Only a
 # host with a static public endpoint (liver) lists one.
+#
+# Each attribute name is also the host's mesh name: <name>.mesh.internal.
 {
   liver = {
     ip = "10.101.0.1";

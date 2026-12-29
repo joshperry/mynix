@@ -95,6 +95,12 @@ in
         wait_endpoint(a, RELAY_PUB, ":51822$", 5)
         wait_endpoint(b, RELAY_PUB, ":51822$", 5)
 
+    with subtest("mesh hosts resolve by name"):
+        a.succeed("getent hosts b.mesh.internal | grep -q '^10.101.0.3 '")
+        b.succeed("getent hosts relay.mesh.internal | grep -q '^10.101.0.1 '")
+        a.succeed("getent hosts a.mesh.internal | grep -q '^10.101.0.2 '")
+        a.succeed("ping -c1 -W2 relay.mesh.internal")
+
     with subtest("a and b advertise and find each other by mDNS"):
         a.wait_for_unit("avahi-daemon.service")
         a.wait_until_succeeds(f"avahi-browse -rpt _wgmesh._udp | grep '^=;eth2;' | grep -F '\"key={B_PUB}\"' | grep -q ';51821;'", timeout=60)

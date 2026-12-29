@@ -313,6 +313,14 @@ in
     };
 
     interface = mkOption { type = types.str; default = "mesh0"; };
+    domain = mkOption {
+      type = types.str;
+      default = "mesh.internal";
+      description = ''
+        Mesh hosts are named <host>.<domain> in /etc/hosts, generated from
+        the host table. .internal is ICANN's reserved private-use TLD.
+      '';
+    };
     port = mkOption { type = types.port; default = 51821; description = "WireGuard listen port on every host."; };
     prefixLength = mkOption { type = types.int; default = 24; };
 
@@ -388,6 +396,12 @@ in
         postSetup = "wg show ${cfg.interface} public-key > ${cfg.stateDir}/${cfg.interface}.pub";
         peers = lib.mapAttrsToList peerFor others;
       };
+
+      # Names from the same reviewed table as the keys: no resolver to be
+      # down, and they can't drift from the peers. Every enrolled host, and
+      # this one even before its key is in.
+      networking.hosts = lib.mapAttrs' (n: h: lib.nameValuePair h.ip [ "${n}.${cfg.domain}" ])
+        (lib.filterAttrs (n: h: h.publicKey != null || n == cfg.self) cfg.hosts);
 
       # WireGuard doesn't answer unauthenticated packets, so the port reveals
       # nothing. Services stay closed on the mesh unless a host opens them on

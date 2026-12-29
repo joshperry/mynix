@@ -23,4 +23,8 @@
       }
     ];
   };
+
+  # The mesh (modules/networking/wg-mesh.nix). wg0 above stays until the
+  # liver backups move onto it.
+  mynix.wgMesh.enable = true;
 }
