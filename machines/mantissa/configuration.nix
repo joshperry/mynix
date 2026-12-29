@@ -297,6 +297,10 @@
 
   # smartcard
   services.pcscd.enable = true;
+
+  # Firmware updates from LVFS (BIOS, dbx); also installs the EFI capsule
+  # helper that applies them on reboot.
+  services.fwupd.enable = true;
   # Thunar services
   services.gvfs.enable = true;
   services.tumbler.enable = true; 
