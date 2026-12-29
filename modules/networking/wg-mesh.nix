@@ -325,7 +325,9 @@ in
     relay = {
       enable = mkOption {
         type = types.bool;
-        default = self.relay;
+        # Hosts outside the table (or with the mesh off) never run it; and
+        # this is read even when the mesh is off, so don't index the table.
+        default = cfg.enable && ((cfg.hosts.${cfg.self} or { }).relay or false);
         defaultText = lib.literalExpression "config.mynix.wgMesh.hosts.<self>.relay";
         description = "Run the wpex relay on this host.";
       };

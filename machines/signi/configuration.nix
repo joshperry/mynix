@@ -1192,9 +1192,6 @@ in {
 
   services.printing = {
     enable = true;
-    # Defaults to on whenever avahi is; signi never ran it (and it was the
-    # entry point of the 2024 CUPS RCE chain).
-    browsed.enable = false;
   };
 
   # iDevice comms

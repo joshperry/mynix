@@ -541,7 +541,6 @@
     commands = [
       { command = "/nix/store/*/bin/switch-to-configuration"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/nix-env"; options = [ "NOPASSWD" ]; }
-      { command = "/run/current-system/sw/bin/iw"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/wpa_cli"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/ip"; options = [ "NOPASSWD" ]; }
       { command = "/run/current-system/sw/bin/journalctl"; options = [ "NOPASSWD" ]; }
