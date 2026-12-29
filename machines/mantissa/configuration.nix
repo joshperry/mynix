@@ -301,6 +301,13 @@
   # Firmware updates from LVFS (BIOS, dbx); also installs the EFI capsule
   # helper that applies them on reboot.
   services.fwupd.enable = true;
+
+  # WireGuard mesh (modules/networking/wg-mesh.nix). / is tmpfs, so the
+  # key lives on /persist.
+  mynix.wgMesh = {
+    enable = true;
+    stateDir = "/persist/var/lib/wireguard";
+  };
   # Thunar services
   services.gvfs.enable = true;
   services.tumbler.enable = true; 
