@@ -210,6 +210,25 @@
                     read -p "This will ERASE ${lib.concatMapStringsSep " " (d: d.device) (lib.attrValues targetSystem.config.disko.devices.disk)}. Continue? [y/N] " confirm
                     [[ "$confirm" != [yY] ]] && exit 1
 
+                    # Blank the disks first. disko formats only what looks
+                    # empty: a new partition that starts where an old one did
+                    # keeps the old filesystem (mantissa's 1G ESP came up with
+                    # the previous install's 512M FAT), and LUKS is reused the
+                    # same way.
+                    echo "Blanking disks..."
+                    umount -R /mnt 2>/dev/null || :
+                    for dev in ${lib.escapeShellArgs (map (d: d.device) (lib.attrValues targetSystem.config.disko.devices.disk))}; do
+                      dev=$(realpath "$dev")
+                      for part in $(lsblk -lnpo NAME,TYPE "$dev" | awk '$2 == "part" { print $1 }'); do
+                        wipefs -af "$part"
+                      done
+                      wipefs -af "$dev"
+                      # Best effort; not every device discards.
+                      blkdiscard -f "$dev" 2>/dev/null || :
+                      blockdev --rereadpt "$dev" || :
+                    done
+                    udevadm settle
+
                     echo "Partitioning, formatting and mounting..."
                     ${targetSystem.config.system.build.diskoScript}
 
