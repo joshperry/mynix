@@ -51,16 +51,26 @@ let
   # Any two non-public hosts may meet on a LAN.
   switchable = h: !(isPublic self) && !(isPublic h);
 
+  # wpex can only hand a handshake to a host whose address it has seen in
+  # a handshake through it. So every host reaches the relay host *through*
+  # wpex (and the relay host reaches everyone through its own wpex, over
+  # loopback): each host always has a live session via wpex, and when one
+  # side of a pair moves to the relay, wpex can reach the other at once.
+  # Without this a host that stays put (signi at home, mantissa leaving)
+  # only followed after its own staleAfter timer: ~70s.
   peerFor = name: h: {
     inherit name;
     inherit (h) publicKey;
     allowedIPs = [ "${h.ip}/32" ];
-    # A public host waits for the others to dial in (they keep alive to it).
     endpoint =
-      if isPublic h then h.endpoint
+      if self.relay then "127.0.0.1:${toString cfg.relay.port}"
+      else if h.relay then relayEndpoint
+      else if isPublic h then h.endpoint
+      # Another public host waits for the others to dial in.
       else if isPublic self then null
       else relayEndpoint;
-    persistentKeepalive = if isPublic self && !(isPublic h) then null else 25;
+    persistentKeepalive =
+      if isPublic self && !self.relay && !(isPublic h) then null else 25;
   };
 
   watched = lib.filterAttrs (_: switchable) others;
@@ -100,7 +110,26 @@ let
       flock 9
       now=$(date +%s)
 
-      relay_ips=$(getent ahosts "$RELAY_HOST" | awk '{print $1}' | sort -u || true)
+      # The relay as a literal address. A freshly joined network often has
+      # no DNS yet when NetworkManager fires, so remember the last answer
+      # (liver's address is static; /run survives suspend). IPv4 first: new
+      # networks are likelier to have broken IPv6 than broken IPv4.
+      RELAY_CACHE="$STATE/relay-addr"
+      relay_ip=$( { getent ahostsv4 "$RELAY_HOST"; getent ahosts "$RELAY_HOST"; } 2>/dev/null \
+        | awk 'NR==1{print $1}' || true)
+      if [ -n "$relay_ip" ]; then
+        echo "$relay_ip" > "$RELAY_CACHE"
+      else
+        relay_ip=$(cat "$RELAY_CACHE" 2>/dev/null || true)
+      fi
+      relay_ips=$( { getent ahosts "$RELAY_HOST" 2>/dev/null | awk '{print $1}'; echo "$relay_ip"; } | sort -u || true)
+      relay_endpoint() {
+        [ -n "$relay_ip" ] || return 1
+        case "$relay_ip" in
+          *:*) echo "[$relay_ip]:$RELAY_PORT" ;;
+          *)   echo "$relay_ip:$RELAY_PORT" ;;
+        esac
+      }
 
       # wg prints v4:port or [v6]:port
       ep_ip()   { local e=$1; e=''${e%:*}; e=''${e#[}; echo "''${e%]}"; }
@@ -128,13 +157,27 @@ let
         return 0
       }
 
+      # endpoint is always a literal address (resolved beforehand), so the
+      # re-add can't fail on DNS after the remove has dropped the peer.
       set_peer() { # name pubkey ip endpoint
-        wg set "$IF" peer "$2" remove
-        wg set "$IF" peer "$2" allowed-ips "$3/32" endpoint "$4" persistent-keepalive 25
+        wg set "$IF" peer "$2" remove || return 1
+        if ! wg set "$IF" peer "$2" allowed-ips "$3/32" endpoint "$4" persistent-keepalive 25; then
+          echo "$1: could not set endpoint $4" >&2
+          return 1
+        fi
         echo "$now" > "$STATE/$1.switched"
         echo 0 > "$STATE/$1.rx"
         echo "$now" > "$STATE/$1.rxchanged"
         echo "$1: endpoint -> $4"
+      }
+
+      to_relay() { # name pubkey ip
+        local e
+        if ! e=$(relay_endpoint); then
+          echo "$1: relay address unknown (no DNS, nothing cached); endpoint unchanged" >&2
+          return 0
+        fi
+        set_peer "$1" "$2" "$3" "$e"
       }
 
       check() { # name pubkey ip
@@ -167,7 +210,7 @@ let
           if [ "$on_relay" = 0 ] && [ -n "$ep" ] && [ "$ep" != "(none)" ]; then
             # On the LAN: is that address still there?
             ping -c2 -W1 "$(ep_ip "$ep")" >/dev/null 2>&1 && return 0
-            set_peer "$name" "$pk" "$ip" "$RELAY_HOST:$RELAY_PORT"
+            to_relay "$name" "$pk" "$ip"
           else
             echo "$now" > "$STATE/$name.probed"
             echo "$PROBE" > "$STATE/$name.backoff"
@@ -191,7 +234,7 @@ let
             echo "$now" > "$STATE/$name.tried-lan"
             set_peer "$name" "$pk" "$ip" "$lan"
           elif [ "$alive" = 0 ]; then
-            set_peer "$name" "$pk" "$ip" "$RELAY_HOST:$RELAY_PORT"
+            to_relay "$name" "$pk" "$ip"
           fi
         elif [ "$alive" = 0 ]; then
           # LAN path dead. If we only just tried it, back off further probes.
@@ -202,7 +245,7 @@ let
             backoff=$PROBE
           fi
           echo "$backoff" > "$STATE/$name.backoff"
-          set_peer "$name" "$pk" "$ip" "$RELAY_HOST:$RELAY_PORT"
+          to_relay "$name" "$pk" "$ip"
         else
           echo "$PROBE" > "$STATE/$name.backoff"
         fi
@@ -253,7 +296,12 @@ in
     };
 
     relay = {
-      enable = mkEnableOption "the wpex relay on this host";
+      enable = mkOption {
+        type = types.bool;
+        default = self.relay;
+        defaultText = lib.literalExpression "config.mynix.wgMesh.hosts.<self>.relay";
+        description = "Run the wpex relay on this host.";
+      };
       host = mkOption { type = types.str; default = "6bit.com"; };
       port = mkOption { type = types.port; default = 51822; };
       package = mkOption {
@@ -279,6 +327,11 @@ in
         options = {
           ip = mkOption { type = types.str; description = "Mesh address."; };
           publicKey = mkOption { type = types.nullOr types.str; default = null; };
+          relay = mkOption {
+            type = types.bool;
+            default = false;
+            description = "This host runs the wpex relay (at relay.host:relay.port).";
+          };
           endpoint = mkOption {
             type = types.nullOr types.str;
             default = null;

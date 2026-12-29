@@ -11,6 +11,7 @@
   liver = {
     ip = "10.101.0.1";
     endpoint = "6bit.com:51821";
+    relay = true;  # runs wpex; every other host reaches liver through it
     publicKey = "xO2VjfiYp7ZoXjpyu2bGsqOcCqBfnKieKx8KOZoZYxo=";
   };
   kago = {

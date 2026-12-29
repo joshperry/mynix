@@ -14,7 +14,9 @@
 # the LAN vlan (a and b also share the "wan", which real sites wouldn't).
 #
 # The relay resolves to IPv4 and IPv6, so packet filters match WireGuard's
-# message type (4 = transport data) at the UDP payload under either.
+# message type (4 = transport data) at the UDP payload under either, and
+# only payloads the size of a mesh ping: a and b's keepalives to the relay
+# host itself go through wpex by design.
 #
 # Run: nix build .#checks.x86_64-linux.wg-mesh -L
 # Interactive: nix run .#checks.x86_64-linux.wg-mesh.driverInteractive
@@ -29,12 +31,12 @@ let
   # The driver numbers nodes alphabetically: a=1, b=2, relay=3, and gives
   # node n the address 192.168.<vlan>.n.
   hosts = {
-    relay = { ip = "10.101.0.1"; endpoint = "relay:51821"; publicKey = keys.relay.pub; };
+    relay = { ip = "10.101.0.1"; endpoint = "relay:51821"; relay = true; publicKey = keys.relay.pub; };
     a = { ip = "10.101.0.2"; publicKey = keys.a.pub; };
     b = { ip = "10.101.0.3"; publicKey = keys.b.pub; };
   };
 
-  node = name: vlans: extra: { pkgs, ... }: {
+  node = name: vlans: extra: { pkgs, lib, ... }: {
     imports = [ ../modules/networking/wg-mesh.nix extra ];
     virtualisation.vlans = vlans;
     environment.systemPackages = [ pkgs.wireguard-tools pkgs.tcpdump ];
@@ -42,7 +44,9 @@ let
     mynix.wgMesh = {
       enable = true;
       self = name;
-      inherit hosts;
+      # Replace the real host table (machines' keys and 6bit.com endpoints),
+      # don't merge into it.
+      hosts = lib.mkForce hosts;
       stateDir = "/var/lib/wgmesh";
       relay.host = "relay";
       watch = { settle = 15; probeEvery = 3600; };
@@ -84,9 +88,12 @@ in
     for m in (relay, a, b):
         m.wait_for_unit("wireguard-mesh0.service")
 
-    with subtest("everyone reaches the relay directly"):
+    with subtest("everyone reaches the relay host through wpex"):
         a.wait_until_succeeds("ping -c1 -W2 10.101.0.1", timeout=60)
         b.wait_until_succeeds("ping -c1 -W2 10.101.0.1", timeout=60)
+        RELAY_PUB = "${keys.relay.pub}"
+        wait_endpoint(a, RELAY_PUB, ":51822$", 5)
+        wait_endpoint(b, RELAY_PUB, ":51822$", 5)
 
     with subtest("a and b advertise and find each other by mDNS"):
         a.wait_for_unit("avahi-daemon.service")
@@ -101,7 +108,7 @@ in
 
     with subtest("LAN traffic does not touch the relay"):
         a.execute("ping -c40 -i0.25 10.101.0.3 >/dev/null 2>&1 &")
-        relay.fail("timeout 8 tcpdump -ni eth1 -c1 'udp port 51822 and ((ip and udp[8:4] = 0x04000000) or (ip6 and ip6[48:4] = 0x04000000))'")
+        relay.fail("timeout 8 tcpdump -ni eth1 -c1 'udp port 51822 and ((ip and udp[8:4] = 0x04000000 and udp[4:2] > 100) or (ip6 and ip6[48:4] = 0x04000000 and ip6[44:2] > 100))'")
 
     with subtest("b leaves home: both fall back to the relay"):
         b.succeed("ip link set eth2 down")
@@ -113,7 +120,7 @@ in
     with subtest("relayed traffic passes through wpex as ciphertext only"):
         a.execute("ping -c60 -i0.25 10.101.0.3 >/dev/null 2>&1 &")
         # WireGuard transport packets (type 4) to the relay port...
-        relay.succeed("timeout 10 tcpdump -ni eth1 -c5 'udp port 51822 and ((ip and udp[8:4] = 0x04000000) or (ip6 and ip6[48:4] = 0x04000000))'")
+        relay.succeed("timeout 10 tcpdump -ni eth1 -c5 'udp port 51822 and ((ip and udp[8:4] = 0x04000000 and udp[4:2] > 100) or (ip6 and ip6[48:4] = 0x04000000 and ip6[44:2] > 100))'")
         # ...and no ICMP visible on the relay: the pings are inside them.
         relay.fail("timeout 8 tcpdump -ni any -c1 icmp")
 
@@ -157,6 +164,40 @@ in
         after = {m.name: int(m.succeed(promos).strip()) for m in (a, b)}
         assert after["a"] > before["a"] or after["b"] > before["b"], (before, after)
         a.wait_until_succeeds("ping -c1 -W2 10.101.0.3", timeout=30)
+
+    with subtest("relay name unresolvable: peer kept, cached address used"):
+        # A freshly joined network often has no DNS yet when NetworkManager
+        # fires. Seen on mantissa: the switch removed the peer, then failed
+        # to resolve the relay, leaving no peer at all.
+        b.succeed("echo '127.0.0.1 localhost' > /tmp/hosts.empty && mount --bind /tmp/hosts.empty /etc/hosts")
+        b.fail("getent ahosts relay")
+        b.succeed("rm -f /run/wg-mesh/relay-addr")
+        b.succeed("ip link set eth2 down")
+        b.succeed("wg-mesh-recheck --wait")
+        # No address to switch to: the peer stays as it was.
+        b.succeed(f"wg show mesh0 peers | grep -qF '{A_PUB}'")
+        wait_endpoint(b, A_PUB, A_LAN, 5)
+        # With liver's last known address cached, it falls back on that.
+        b.succeed("echo 192.168.1.3 > /run/wg-mesh/relay-addr")
+        b.succeed("wg-mesh-recheck --wait")
+        wait_endpoint(b, A_PUB, r"^192\.168\.1\.3:51822$", 10)
+        b.succeed("umount /etc/hosts")
+        b.succeed("ip link set eth2 up")
+        wait_endpoint(b, A_PUB, A_LAN, 60)
+        wait_endpoint(a, B_PUB, B_LAN, 60)
+
+    with subtest("only the mover rechecks: the stationary side follows in seconds"):
+        # mantissa leaving home: its NetworkManager hook moves it to the
+        # relay at once, but signi has no reason to recheck and nothing
+        # relayed, so wpex doesn't know where signi is.
+        b.succeed("ip link set eth2 down")
+        b.succeed("wg-mesh-recheck --wait")
+        # Well inside staleAfter (60s): a's own timer can't be what moves it.
+        wait_endpoint(a, B_PUB, ":51822$", 20)
+        a.wait_until_succeeds("ping -c1 -W2 10.101.0.3", timeout=20)
+        b.succeed("ip link set eth2 up")
+        wait_endpoint(b, A_PUB, A_LAN, 60)
+        wait_endpoint(a, B_PUB, B_LAN, 60)
 
     for m in (a, b):
         m.log(m.succeed("journalctl -u wg-mesh-watch -u wg-mesh-recheck -u wg-mesh-mdns --no-pager -o cat | grep -v '^Started\\|^Finished\\|^Starting' || true"))
