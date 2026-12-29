@@ -885,6 +885,17 @@
     "net.ipv6.conf.eth0.use_tempaddr" = lib.mkForce 0;
   };
 
+  # ── TCP congestion control ───────────────────────────────────
+  # BBR instead of Cubic. Measured 2026-12-29: one Cubic stream from here
+  # reached 1.48 Gbit/s to a well-connected host (0.004% retransmits) but
+  # 8-17 Mbit/s to Starlink (0.27% retransmits, cwnd ~30-100) while four
+  # parallel streams got 110 Mbit/s: Cubic reads Starlink-path loss as
+  # congestion. BBR paces from measured bandwidth and RTT instead. fq is
+  # the qdisc BBR is designed around.
+  boot.kernelModules = [ "tcp_bbr" ];
+  boot.kernel.sysctl."net.core.default_qdisc" = "fq";
+  boot.kernel.sysctl."net.ipv4.tcp_congestion_control" = "bbr";
+
   # ── Firewall ──────────────────────────────────────────────────
   networking.firewall = {
     enable = true;
