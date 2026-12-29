@@ -34,6 +34,12 @@
     ];
   };
 
+  # /tmp gets its own tmpfs so filling it can't fill the (tmpfs) root.
+  boot.tmp = {
+    useTmpfs = true;
+    tmpfsSize = "8G";
+  };
+
   # / is a 2G tmpfs: build in the persisted /var/cache/nix, not /tmp
   systemd.services.nix-daemon = {
     environment.TMPDIR = "/var/cache/nix";

@@ -30,6 +30,7 @@
               content = {
                 type = "luks";
                 name = "cryptroot";
+                settings.allowDiscards = true;
                 content = {
                   type = "btrfs";
                   extraArgs = ["-L" "nixos" "-f"];

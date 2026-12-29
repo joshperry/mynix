@@ -13,51 +13,8 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
-  boot.initrd.luks.devices."mainenc".device = "/dev/disk/by-uuid/e464c097-5f99-4eab-b453-f43186b0f38e";
-
-  fileSystems."/" =
-    { device = "none";
-      fsType = "tmpfs";
-      options = [ "noatime" "size=2G" "mode=755" ];
-    };
-
-  fileSystems."/tmp" =
-    { device = "none";
-      fsType = "tmpfs";
-      options = [ "noatime" "size=8G" "mode=1777" ];
-    };
-    
-  fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/108E-66E9";
-      fsType = "vfat";
-      # Root-only: the systemd-boot random seed lives here.
-      options = [ "fmask=0077" "dmask=0077" ];
-    };
-
-  fileSystems."/nix" =
-    { device = "/dev/disk/by-uuid/38b243a0-c875-4758-8998-cc6c6a4c451e";
-      fsType = "btrfs";
-      options = [ "subvol=@nix" "noatime" ];
-    };
-
-  fileSystems."/home" =
-    { device = "/dev/disk/by-uuid/38b243a0-c875-4758-8998-cc6c6a4c451e";
-      fsType = "btrfs";
-      options = [ "subvol=@home" "noatime" ];
-    };
-
-  fileSystems."/agents" = {
-    device = "/dev/disk/by-uuid/38b243a0-c875-4758-8998-cc6c6a4c451e";
-    fsType = "btrfs";
-    options = [ "subvol=@agents" "noatime" ];
-  };
-
-  fileSystems."/persist" =
-    { device = "/dev/disk/by-uuid/38b243a0-c875-4758-8998-cc6c6a4c451e";
-      fsType = "btrfs";
-      neededForBoot = true;
-      options = [ "subvol=@persist" "noatime" ];
-    };
+  # The NVMe (LUKS, btrfs subvolumes, ESP, tmpfs root) is in disks.nix;
+  # /tmp is boot.tmp in configuration.nix.
 
   fileSystems."/mnt/kago" =
     { device = "//kago.local/media";

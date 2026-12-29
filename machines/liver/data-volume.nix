@@ -126,7 +126,10 @@ in
             cryptsetup luksFormat --batch-mode --type luks2 --label liver-data-2 \
               --pbkdf pbkdf2 --iter-time 200 --key-file ${crypt2Key} ${volume2}
           fi
-          [ -e ${crypt2Dev} ] || cryptsetup open --key-file ${crypt2Key} ${volume2} ${crypt2}
+          # --allow-discards: btrfs discard=async and fstrim reach the volume, so
+          # Linode can reclaim freed space. It shows which blocks are free, not
+          # contents. A switch does not reopen; it applies on the next boot.
+          [ -e ${crypt2Dev} ] || cryptsetup open --allow-discards --key-file ${crypt2Key} ${volume2} ${crypt2}
           # The btrfs udev rule holds the original volume's device unit (which
           # srv-data.mount waits on) not-ready until every member is present,
           # and it only re-checks on that device's own events.

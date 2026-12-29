@@ -697,6 +697,7 @@
           };
         };
         sysmodules = [ #ref.sysmodules
+          inputs.disko.nixosModules.disko
           inputs.impermanence.nixosModules.impermanence
           nuketown.nixosModules.default
           inputs.seed.nixosModules.default

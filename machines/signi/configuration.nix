@@ -20,6 +20,7 @@ let
 in {
   imports = [
     ./hardware-configuration.nix
+    ./disks.nix
     ../../profiles/graphical.nix
     ./pubsub-push.nix
     ./immich-ml.nix
@@ -449,7 +450,7 @@ in {
         ${pkgs.coreutils}/bin/base64 -d ${config.sops.secrets."backup/luks-key".path} | \
           ${pkgs.cryptsetup}/bin/cryptsetup open \
             /dev/disk/by-uuid/e7977738-6ffa-4b62-850c-e8f744e6cb30 \
-            backup --key-file=-
+            backup --key-file=- --allow-discards
       '';
       ExecStop = "${pkgs.cryptsetup}/bin/cryptsetup close backup";
     };
@@ -626,6 +627,12 @@ in {
       "/etc/ssh/ssh_host_rsa_key.pub"
       "/etc/ssh/ssh_host_rsa_key"
     ];
+  };
+
+  # /tmp gets its own tmpfs so filling it can't fill the (tmpfs) root.
+  boot.tmp = {
+    useTmpfs = true;
+    tmpfsSize = "8G";
   };
 
   # Don't build in /tmp ramdisk
