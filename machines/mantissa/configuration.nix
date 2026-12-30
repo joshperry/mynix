@@ -378,6 +378,8 @@
   mynix.wgMesh = {
     enable = true;
     stateDir = "/persist/var/lib/wireguard";
+    # Pilot for wg-meshd (2026-12-29): the host that roams.
+    watcher = "go";
   };
   # Thunar services
   services.gvfs.enable = true;
