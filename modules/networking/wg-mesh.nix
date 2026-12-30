@@ -105,7 +105,11 @@ let
   goWatch = watched != { } && cfg.watcher == "go";
   # wg-mesh-recheck [--wait], whichever runs.
   recheck = if cfg.watcher == "go" then cfg.watcherPackage else kick;
-  recheckExe = "${recheck}/bin/wg-mesh-recheck";
+  # Called by the peer units through the system profile, not the store
+  # path: updating the watcher then leaves the peer units alone, instead of
+  # restarting them (and dropping every session) on each update. The
+  # profile is switched before units start, at boot and on a switch.
+  recheckExe = "/run/current-system/sw/bin/wg-mesh-recheck";
   meshdConfig = pkgs.writeText "wg-meshd.json" (builtins.toJSON {
     inherit (cfg) interface;
     inherit serviceType;

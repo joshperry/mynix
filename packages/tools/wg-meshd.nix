@@ -9,8 +9,8 @@ buildGoModule rec {
   src = fetchFromGitHub {
     owner = "nuketownada";
     repo = "wg-meshd";
-    rev = "1d3a5b439af89fd0663bc18b56e7264d00d5735a";
-    hash = "sha256-19s96Ca0wrs1G+bK/x0ez7ASzuHuGV64Er8makYrNxc=";
+    rev = "42e92c944b9edc9888436af153262aeee10b3be7";
+    hash = "sha256-jLO09SGq20gnghghpqF/xynzaM6zEfOmRnsfP3Si+FY=";
   };
 
   vendorHash = "sha256-gJsdHh9Ej/lA9Nb/4RZ9TZPfHFDweW4sNzFug+B8LPU=";
@@ -27,6 +27,7 @@ buildGoModule rec {
   meta = {
     description = "Watcher for a kernel WireGuard mesh: LAN paths by mDNS, wpex relay fallback";
     homepage = "https://github.com/nuketownada/wg-meshd";
+    license = lib.licenses.agpl3Only;
     mainProgram = "wg-meshd";
     platforms = lib.platforms.linux;
   };
