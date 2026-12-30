@@ -245,6 +245,21 @@ in
         wait_endpoint(b, A_PUB, A_LAN, 60)
         wait_endpoint(a, B_PUB, B_LAN, 60)
 
+    if GO:
+        with subtest("no network at all: LAN peers are left alone"):
+            # Mid-resume: no route to the peer's LAN address, nor to the
+            # relay. Moving to the relay would only cost a switch back.
+            # (The bash watcher moves; wg-meshd tells this apart.)
+            wait_endpoint(b, A_PUB, A_LAN, 60)
+            b.succeed("for l in eth0 eth1 eth2; do ip link set $l down; done")
+            b.succeed("wg-mesh-recheck --wait")
+            wait_endpoint(b, A_PUB, A_LAN, 1)
+            b.succeed("journalctl -u wg-meshd -o cat | grep -q 'no route to .* or the relay; endpoint unchanged'")
+            b.succeed("for l in eth0 eth1 eth2; do ip link set $l up; done")
+            wait_endpoint(b, A_PUB, A_LAN, 60)
+            wait_endpoint(a, B_PUB, B_LAN, 60)
+            a.wait_until_succeeds("ping -c1 -W2 10.101.0.3", timeout=60)
+
     with subtest("only the mover rechecks: the stationary side follows in seconds"):
         # mantissa leaving home: its NetworkManager hook moves it to the
         # relay at once, but signi has no reason to recheck and nothing
