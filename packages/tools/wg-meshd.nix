@@ -9,8 +9,8 @@ buildGoModule rec {
   src = fetchFromGitHub {
     owner = "nuketownada";
     repo = "wg-meshd";
-    rev = "605db74ea38f0ed2c0d574058c1fb9789923629f";
-    hash = "sha256-HbgqTJWJj1n0ov6hmGoaSbcnj4AHkOMmMwY9J8W/p9c=";
+    rev = "d2f34e682c78b17bcb7ffe5e9cda4de60267678c";
+    hash = "sha256-BVdB7HfjntLFVzLL0uGps49QUC4sZW3pneBPutIr1qw=";
   };
 
   vendorHash = "sha256-gJsdHh9Ej/lA9Nb/4RZ9TZPfHFDweW4sNzFug+B8LPU=";
