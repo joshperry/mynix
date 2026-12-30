@@ -97,6 +97,26 @@ let
   serviceType = "_wgmesh._udp";
   advertise = !(isPublic self) && self.publicKey != null;
 
+  # Two implementations of the same watcher (watcher option): the bash one
+  # below, run by a timer, a recheck unit, an avahi-browse listener and a
+  # NetworkManager hook; or wg-meshd, one Go daemon doing the same over
+  # wgctrl, avahi's D-Bus API and netlink. tests/wg-mesh.nix runs both.
+  bashWatch = watched != { } && cfg.watcher == "bash";
+  goWatch = watched != { } && cfg.watcher == "go";
+  # wg-mesh-recheck [--wait], whichever runs.
+  recheck = if cfg.watcher == "go" then cfg.watcherPackage else kick;
+  recheckExe = "${recheck}/bin/wg-mesh-recheck";
+  meshdConfig = pkgs.writeText "wg-meshd.json" (builtins.toJSON {
+    inherit (cfg) interface;
+    inherit serviceType;
+    relayHost = cfg.relay.host;
+    relayPort = cfg.relay.port;
+    stateDir = "/run/wg-mesh";
+    inherit (cfg.watch) staleAfter settle probeEvery;
+    interval = 15;
+    peers = lib.mapAttrsToList (name: h: { inherit name; inherit (h) publicKey ip; }) watched;
+  });
+
   # Request a recheck: flag it, then start the unit (--wait: until done).
   kick = pkgs.writeShellScriptBin "wg-mesh-recheck" ''
     mkdir -p /run/wg-mesh
@@ -381,6 +401,21 @@ in
       };
     };
 
+    watcher = mkOption {
+      type = types.enum [ "bash" "go" ];
+      default = "bash";
+      description = ''
+        Which watcher moves peers between LAN and relay: the bash scripts in
+        this module, or wg-meshd (Go). Same behaviour; tests/wg-mesh.nix
+        checks both.
+      '';
+    };
+    watcherPackage = mkOption {
+      type = types.package;
+      default = pkgs.callPackage ../../packages/tools/wg-meshd.nix { };
+      description = "wg-meshd, for watcher = \"go\".";
+    };
+
     watch = {
       staleAfter = mkOption { type = types.int; default = 60; description = "Seconds with nothing received before a path counts as dead (peers keep alive every 25s)."; };
       settle = mkOption { type = types.int; default = 30; description = "Seconds after a switch before judging it."; };
@@ -437,7 +472,7 @@ in
       # networking.firewall.interfaces.<interface>.
       networking.firewall.allowedUDPPorts = [ cfg.port ];
 
-      systemd.services.wg-mesh-watch = mkIf (watched != { }) {
+      systemd.services.wg-mesh-watch = mkIf bashWatch {
         description = "Move ${cfg.interface} peers between LAN and relay endpoints";
         after = [ "wireguard-${cfg.interface}.service" ] ++ peerUnits;
         requires = [ "wireguard-${cfg.interface}.service" ];
@@ -446,7 +481,7 @@ in
           ExecStart = lib.getExe watch;
         };
       };
-      systemd.services.wg-mesh-recheck = mkIf (watched != { }) {
+      systemd.services.wg-mesh-recheck = mkIf bashWatch {
         description = "Re-test ${cfg.interface} LAN paths after a network change";
         after = [ "wireguard-${cfg.interface}.service" ] ++ peerUnits;
         requires = [ "wireguard-${cfg.interface}.service" ];
@@ -460,7 +495,7 @@ in
       # or renews DHCP (also how a resume at a new location shows up),
       # instead of waiting staleAfter for the receive counter to go quiet.
       networking.networkmanager.dispatcherScripts =
-        lib.optional (config.networking.networkmanager.enable && watched != { }) {
+        lib.optional (config.networking.networkmanager.enable && bashWatch) {
           type = "basic";
           source = pkgs.writeShellScript "wg-mesh-dispatch" ''
             [ "$1" = "${cfg.interface}" ] && exit 0
@@ -497,9 +532,9 @@ in
         '';
       };
 
-      environment.systemPackages = lib.optional (watched != { }) kick;
+      environment.systemPackages = lib.optional (watched != { }) recheck;
 
-      systemd.services.wg-mesh-mdns = mkIf (watched != { }) {
+      systemd.services.wg-mesh-mdns = mkIf bashWatch {
         description = "Re-test ${cfg.interface} LAN paths when a mesh host appears on a link";
         wantedBy = [ "multi-user.target" ];
         after = [ "avahi-daemon.service" "wireguard-${cfg.interface}.service" ] ++ peerUnits;
@@ -519,12 +554,43 @@ in
         serviceConfig.RestartSec = 5;
       };
 
-      systemd.timers.wg-mesh-watch = mkIf (watched != { }) {
+      systemd.timers.wg-mesh-watch = mkIf bashWatch {
         wantedBy = [ "timers.target" ];
         timerConfig = {
           OnBootSec = "20s";
           OnUnitActiveSec = "15s";
           AccuracySec = "1s";
+        };
+      };
+
+      # The Go watcher: one daemon for all of the above. avahi still
+      # publishes our service (above); wg-meshd browses through it over
+      # D-Bus and follows network changes over netlink, so it needs no
+      # NetworkManager hook.
+      systemd.services.wg-meshd = mkIf goWatch {
+        description = "Move ${cfg.interface} peers between LAN and relay endpoints";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "wireguard-${cfg.interface}.service" "avahi-daemon.service" ] ++ peerUnits;
+        requires = [ "wireguard-${cfg.interface}.service" ];
+        wants = [ "avahi-daemon.service" ];
+        serviceConfig = {
+          ExecStart = "${lib.getExe cfg.watcherPackage} run --config ${meshdConfig}";
+          Restart = "always";
+          RestartSec = 5;
+          # The relay's cached address survives a restart.
+          RuntimeDirectory = "wg-mesh";
+          RuntimeDirectoryPreserve = true;
+          # WireGuard over netlink, and raw ICMP.
+          CapabilityBoundingSet = [ "CAP_NET_ADMIN" "CAP_NET_RAW" ];
+          NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateTmp = true;
+          ProtectKernelModules = true;
+          ProtectControlGroups = true;
+          RestrictAddressFamilies = [ "AF_UNIX" "AF_NETLINK" "AF_INET" "AF_INET6" ];
+          RestrictNamespaces = true;
+          SystemCallArchitectures = "native";
         };
       };
     })
@@ -534,7 +600,7 @@ in
     # away (the watch timer puts it on the relay otherwise).
     (mkIf (cfg.enable && watched != { }) {
       systemd.services = lib.mapAttrs' (n: _: lib.nameValuePair "wireguard-${cfg.interface}-peer-${n}" {
-        serviceConfig.ExecStartPost = lib.getExe kick;
+        serviceConfig.ExecStartPost = recheckExe;
       }) watched;
     })
 

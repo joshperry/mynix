@@ -18,8 +18,11 @@
 # only payloads the size of a mesh ping: a and b's keepalives to the relay
 # host itself go through wpex by design.
 #
-# Run: nix build .#checks.x86_64-linux.wg-mesh -L
+# The same script runs against both watchers (mynix.wgMesh.watcher):
+#   bash: nix build .#checks.x86_64-linux.wg-mesh -L
+#   go:   nix build .#checks.x86_64-linux.wg-mesh-go -L
 # Interactive: nix run .#checks.x86_64-linux.wg-mesh.driverInteractive
+{ watcher ? "bash" }:
 let
   # Test-only keys (they're in the store and this file; never use them).
   keys = {
@@ -50,6 +53,7 @@ let
       # don't merge into it.
       hosts = lib.mkForce hosts;
       stateDir = "/var/lib/wgmesh";
+      inherit watcher;
       relay.host = "relay";
       watch = { settle = 15; probeEvery = 3600; };
     };
@@ -60,7 +64,7 @@ let
   };
 in
 {
-  name = "wg-mesh";
+  name = if watcher == "bash" then "wg-mesh" else "wg-mesh-${watcher}";
 
   nodes = {
     relay = node "relay" [ 1 ] ({ lib, ... }: {
@@ -76,6 +80,14 @@ in
   };
 
   testScript = ''
+    # Where each watcher logs its switches. wg-meshd tags each one with
+    # what started it: "(recheck)" or "(timer)".
+    GO = ${if watcher == "go" then "True" else "False"}
+    WATCH_UNITS = "-u wg-meshd" if GO else "-u wg-mesh-watch"
+    RECHECK_UNITS = "-u wg-meshd" if GO else "-u wg-mesh-recheck"
+    RECHECK_TAG = r"[^ ]* \(recheck\)" if GO else ""
+    ALL_UNITS = "-u wg-meshd" if GO else "-u wg-mesh-watch -u wg-mesh-recheck -u wg-mesh-mdns"
+
     A_PUB = "${keys.a.pub}"
     B_PUB = "${keys.b.pub}"
     # avahi may hand back either family for a LAN peer.
@@ -155,7 +167,7 @@ in
         wait_endpoint(a, B_PUB, B_LAN, 1)
         wait_endpoint(b, A_PUB, A_LAN, 1)
         for m in (a, b):
-            m.fail(f"journalctl -u wg-mesh-watch --since @{since[m]} -o cat | grep 'endpoint ->'")
+            m.fail(f"journalctl {WATCH_UNITS} --since @{since[m]} -o cat | grep 'endpoint ->'")
 
     with subtest("b leaves home: both fall back to the relay"):
         b.succeed("ip link set eth2 down")
@@ -201,7 +213,7 @@ in
         a.wait_until_succeeds("ping -c1 -W2 10.101.0.3", timeout=60)
         assert ":51822" in endpoint(a, B_PUB), endpoint(a, B_PUB)
         assert ":51822" in endpoint(b, A_PUB), endpoint(b, A_PUB)
-        promos = "journalctl -u wg-mesh-recheck -o cat | grep -cE 'endpoint -> (192\\.168\\.2\\.|\\[2001:db8:2::)' || true"
+        promos = f"journalctl {RECHECK_UNITS} -o cat | grep -cE 'endpoint -> (192\\.168\\.2\\.|\\[2001:db8:2::){RECHECK_TAG}' || true"
         before = {m.name: int(m.succeed(promos).strip()) for m in (a, b)}
         b.succeed("ip link set eth2 up")
         wait_endpoint(b, A_PUB, A_LAN, 60)
@@ -247,6 +259,6 @@ in
         wait_endpoint(a, B_PUB, B_LAN, 60)
 
     for m in (a, b):
-        m.log(m.succeed("journalctl -u wg-mesh-watch -u wg-mesh-recheck -u wg-mesh-mdns --no-pager -o cat | grep -v '^Started\\|^Finished\\|^Starting' || true"))
+        m.log(m.succeed(f"journalctl {ALL_UNITS} --no-pager -o cat | grep -v '^Started\\|^Finished\\|^Starting' || true"))
   '';
 }

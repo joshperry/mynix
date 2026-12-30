@@ -66,6 +66,20 @@ mesh would be circular.
 
 ### What moves peers
 
+Two implementations of the same logic, chosen with `mynix.wgMesh.watcher`:
+
+- **`bash`** (the default for now): the scripts in the module, run by the
+  units in the table below.
+- **`go`**: [wg-meshd](https://github.com/nuketownada/wg-meshd), one daemon
+  (`wg-meshd.service`) doing the same over wgctrl, avahi's D-Bus API, netlink
+  (address and default-route changes on any link but the mesh, in place of the
+  NetworkManager hook, so kago gets rechecks too) and raw ICMP. State lives in
+  memory and every lookup has a timeout. It logs each switch as
+  `<peer>: endpoint -> <addr> (recheck|timer)`. `wg-mesh-recheck [--wait]`
+  works the same with either.
+
+The bash units:
+
 | Unit | When it runs | What it does |
 |---|---|---|
 | `wg-mesh-mdns` | A mesh service appears on a link | Starts a recheck |
@@ -213,9 +227,13 @@ events can bring the hosts back to the LAN within the test's timeouts. The
 test replaces the real host table with `mkForce` and uses its own throwaway
 keys; the real keys and 6bit.com endpoints would stall the VMs.
 
+The same script runs against both watchers: `wg-mesh` (bash) and `wg-mesh-go`
+(wg-meshd).
+
 ```sh
 # run it (a few minutes; -L streams the log)
 nix build .#checks.x86_64-linux.wg-mesh -L
+nix build .#checks.x86_64-linux.wg-mesh-go -L
 
 # again after a pass (the result is cached otherwise)
 nix build .#checks.x86_64-linux.wg-mesh -L --rebuild
