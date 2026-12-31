@@ -128,6 +128,7 @@ in
     step-cli
     step-kms-plugin
     yubico-piv-tool
+    unstable.pi-coding-agent
   ];
 
   # The YubiKey serves both GnuPG (sops-age, OpenPGP applet) and the LAN CA
