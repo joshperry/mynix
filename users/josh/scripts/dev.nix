@@ -1,8 +1,8 @@
 { pkgs }:
 
-# Thin wrapper around nuketown's portal-ada.
-# All layout, project path mapping, and agent launching logic
-# lives in the nuketown module now.
+# Runs the old dev.sh launcher instead of nuketown's portal-ada.
+# This opens a tmux window for the chosen project and starts the agent
+# with `pi --approve` in the right pane.
 pkgs.writeShellScriptBin "dev" ''
-  exec portal-ada "$@"
+  ${builtins.readFile ./dev.sh}
 ''

@@ -17,6 +17,7 @@
     nuketown = {
       url = "github:joshperry/nuketown";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-unstable.follows = "nixpkgs-unstable";
       inputs.home-manager.follows = "home-manager";
       inputs.impermanence.follows = "impermanence";
     };

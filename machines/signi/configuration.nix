@@ -96,6 +96,7 @@ in {
         gh vultr-cli ssh-to-age sops mynix.ada-narrator sox
         python3 openssl file dig iproute2 xxd binutils
         mynix.silo
+        unstable.pi-coding-agent
       ];
 
       secrets.sshKey = "ada/ssh-key";
