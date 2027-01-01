@@ -356,11 +356,11 @@
         "sops-nix": "sops-nix"
       },
       "locked": {
-        "lastModified": 1796081089,
-        "narHash": "sha256-xIPy5gfvffq/KEicc1cMzRY/Zkaf01T11hd3TEHtZ7E=",
+        "lastModified": 1798842042,
+        "narHash": "sha256-PX8vnOfkiyufCAD/VcGMeqrCm7Ezokk1b5yEuxfCnJg=",
         "owner": "joshperry",
         "repo": "nuketown",
-        "rev": "d0d6bc1fe4cb602eed24c91eb5cc8b7f4de29a0e",
+        "rev": "2dd6b61cf0b07c881ac5f3b7b6587ca6e686cba1",
         "type": "github"
       },
       "original": {
