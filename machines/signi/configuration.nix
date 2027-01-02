@@ -185,7 +185,10 @@ in {
         programs.pi-coding-agent = {
           enable = true;
           package = pkgs.unstable.pi-coding-agent;
-
+          settings = {
+            defaultProvider = "openrouter";
+            defaultModel = "deepseek/deepseek-v4.1-flash-1214";
+          };
         };
 
         # Portal inner tmux — behavioral settings only, no status/keybindings
@@ -209,6 +212,7 @@ in {
             # Send rich keypress info
             set -s extended-keys on
             set -g extended-keys-format csi-u
+            set -as terminal-features ",xterm-256color:extkeys"
           '';
         };
         programs.gpg = {
