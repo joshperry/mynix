@@ -205,6 +205,9 @@ in {
             # 24-bit color passthrough
             set -as terminal-features ",xterm-256color:RGB"
             set-option -g focus-events on
+
+            # Send rich keypress info
+            set -s extended-keys on
           '';
         };
         programs.gpg = {

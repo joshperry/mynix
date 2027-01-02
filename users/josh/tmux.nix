@@ -51,6 +51,9 @@
       # Support 24-bit color
       set -as terminal-features ",xterm-256color:RGB"
 
+      # Send rich keypress info
+      set -s extended-keys on
+
       # Smart pane switching with awareness of Vim splits.
       # See: https://github.com/christoomey/vim-tmux-navigator
       is_vim="ps -o state= -o comm= -t '#{pane_tty}' \
