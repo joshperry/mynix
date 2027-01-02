@@ -208,6 +208,7 @@ in {
 
             # Send rich keypress info
             set -s extended-keys on
+            set -g extended-keys-format csi-u
           '';
         };
         programs.gpg = {
