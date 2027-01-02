@@ -85,6 +85,14 @@
           ];
         })
 
+        # Accept single-parameter CSI-u sequences from the Kitty keyboard
+        # protocol (unmodified keys omit the modifier field).
+        (final: prev: {
+          tmux = prev.tmux.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./packages/tmux-csi-u.patch ];
+          });
+        })
+
         # Seed flake packages
         (final: prev: {
           mynix = (prev.mynix or {}) // {
