@@ -403,7 +403,8 @@
         "nuketown": "nuketown",
         "pubsub-push": "pubsub-push",
         "seed": "seed",
-        "sops-nix": "sops-nix_2"
+        "sops-nix": "sops-nix_2",
+        "tmux-fork": "tmux-fork"
       }
     },
     "seed": {
@@ -468,6 +469,23 @@
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "tmux-fork": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798870243,
+        "narHash": "sha256-zHoxbY82B+PYsyFWI4tV1mrADFf2sjmnBZEFWi0VD6A=",
+        "owner": "joshperry",
+        "repo": "tmux",
+        "rev": "cdc8f57fb26133980adf2182867fc01ac0e79ad3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "joshperry",
+        "ref": "kitty-keyboard-protocol",
+        "repo": "tmux",
         "type": "github"
       }
     }

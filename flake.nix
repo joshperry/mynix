@@ -4,6 +4,10 @@
   inputs = {
     nixpkgs = { url = "github:nixos/nixpkgs/nixos-26.11"; };
     nixpkgs-unstable = { url = "github:nixos/nixpkgs/nixos-unstable"; };
+    tmux-fork = {
+      url = "github:joshperry/tmux/kitty-keyboard-protocol";
+      flake = false;
+    };
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -85,13 +89,6 @@
           ];
         })
 
-        # Kitty keyboard protocol support for tmux.
-        (final: prev: {
-          tmux = prev.tmux.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [ ./packages/tmux-kitkeys.patch ];
-          });
-        })
-
         # Seed flake packages
         (final: prev: {
           mynix = (prev.mynix or {}) // {
@@ -142,6 +139,7 @@
 
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
+            home-manager.extraSpecialArgs = { inherit (inputs) tmux-fork; };
           }
         ] ++ sysmodules;
       };

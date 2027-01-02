@@ -1,7 +1,12 @@
-{ pkgs, ... }: {
+{ pkgs, tmux-fork, ... }: {
 
   programs.tmux = {
     enable = true;
+    package = pkgs.tmux.overrideAttrs (old: {
+      src = tmux-fork;
+      buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zlib ];
+      doInstallCheck = false;
+    });
     shortcut = "a";
     terminal = "tmux-256color";
     historyLimit = 20000;
