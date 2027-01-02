@@ -58,6 +58,11 @@
       update_check_interval = 0;
       adjust_line_height = "120%";
     };
+    extraConfig = ''
+      # tmux can only request xterm modifyOtherKeys, which kitty ignores.
+      # Send Shift-Enter as a CSI-u key so nested tmux can distinguish it.
+      map shift+enter send_text normal,application \x1b[13;2u
+    '';
   };
 
   programs.rofi = {
