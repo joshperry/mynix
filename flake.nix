@@ -85,11 +85,10 @@
           ];
         })
 
-        # Accept single-parameter CSI-u sequences from the Kitty keyboard
-        # protocol (unmodified keys omit the modifier field).
+        # Kitty keyboard protocol support for tmux.
         (final: prev: {
           tmux = prev.tmux.overrideAttrs (old: {
-            patches = (old.patches or [ ]) ++ [ ./packages/tmux-csi-u.patch ];
+            patches = (old.patches or [ ]) ++ [ ./packages/tmux-kitkeys.patch ];
           });
         })
 

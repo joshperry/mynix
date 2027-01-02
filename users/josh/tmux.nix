@@ -51,11 +51,9 @@
       # Support 24-bit color
       set -as terminal-features ",xterm-256color:RGB"
 
-      # Send rich keypress info. Kitty ignores xterm modifyOtherKeys, so
-      # enable its keyboard protocol (disambiguate flag) directly instead.
+      # Send rich keypress info
       set -s extended-keys on
       set -g extended-keys-format csi-u
-      set -as terminal-overrides ',xterm-kitty:Eneks=\E[>1u:Dseks=\E[<u'
 
       # Smart pane switching with awareness of Vim splits.
       # See: https://github.com/christoomey/vim-tmux-navigator

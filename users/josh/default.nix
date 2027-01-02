@@ -58,30 +58,6 @@
       update_check_interval = 0;
       adjust_line_height = "120%";
     };
-    extraConfig = ''
-      # Kitty's disambiguate mode leaves C0 keys with modifiers in legacy
-      # form, which tmux cannot distinguish. Send them as CSI-u explicitly.
-      map escape send_text normal,application \x1b
-      map shift+enter send_text normal,application \x1b[13;2u
-      map alt+enter send_text normal,application \x1b[13;3u
-      map shift+alt+enter send_text normal,application \x1b[13;4u
-      map ctrl+enter send_text normal,application \x1b[13;5u
-      map shift+ctrl+enter send_text normal,application \x1b[13;6u
-      map alt+ctrl+enter send_text normal,application \x1b[13;7u
-      map shift+alt+ctrl+enter send_text normal,application \x1b[13;8u
-      map ctrl+tab send_text normal,application \x1b[9;5u
-      map alt+tab send_text normal,application \x1b[9;3u
-      map shift+ctrl+tab send_text normal,application \x1b[9;6u
-      map alt+ctrl+tab send_text normal,application \x1b[9;7u
-      map shift+alt+ctrl+tab send_text normal,application \x1b[9;8u
-      map shift+backspace send_text normal,application \x1b[127;2u
-      map ctrl+backspace send_text normal,application \x1b[127;5u
-      map alt+backspace send_text normal,application \x1b[127;3u
-      map shift+alt+backspace send_text normal,application \x1b[127;4u
-      map shift+ctrl+backspace send_text normal,application \x1b[127;6u
-      map alt+ctrl+backspace send_text normal,application \x1b[127;7u
-      map shift+alt+ctrl+backspace send_text normal,application \x1b[127;8u
-    '';
   };
 
   programs.rofi = {
