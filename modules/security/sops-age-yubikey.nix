@@ -48,9 +48,6 @@ in {
     # Units that need a secret early must order after sops-install-secrets.
     systemd.services.sops-install-secrets.before =
       mkForce [ "sysinit-reactivation.target" "shutdown.target" ];
-    # On a switch (or sysinit re-activation) the age key was wiped after boot;
-    # pull the unlock unit in so it can prompt for the YubiKey again.
-    systemd.services.sops-install-secrets.wants = [ "sops-age-yubikey.service" ];
 
     # pcscd is required for smartcard/YubiKey access
     services.pcscd.enable = true;
@@ -64,9 +61,12 @@ in {
       requires = [ "pcscd.socket" ];
 
       unitConfig.DefaultDependencies = false;
+      # Boot only: a restart on switch would ask for the PIN on tty1 mid-session.
+      restartIfChanged = false;
 
       serviceConfig = {
         Type = "oneshot";
+        RemainAfterExit = true;
 
         # Bind to dedicated TTY for pinentry-curses
         StandardInput = "tty";
@@ -82,11 +82,6 @@ in {
       path = [ pkgs.gnupg pkgs.pinentry-curses pkgs.kbd ];
 
       script = ''
-        if [ -s "${cfg.keyFile}" ]; then
-          echo "sops age key already present; skipping YubiKey unlock"
-          exit 0
-        fi
-
         GNUPGHOME=$(mktemp -d)
         export GNUPGHOME
         export GPG_TTY="${cfg.tty}"
@@ -173,8 +168,6 @@ in {
       serviceConfig.Type = "oneshot";
       script = ''
         rm -f "${cfg.keyFile}"
-        # Leave the unlock unit inactive so the next switch can prompt again.
-        ${config.systemd.package}/bin/systemctl stop sops-age-yubikey.service || true
       '';
     };
   };
