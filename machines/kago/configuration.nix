@@ -291,7 +291,7 @@
       rpc-port = 9091;
       rpc-whitelist-enabled = false;
       rpc-host-whitelist-enabled = true;
-      rpc-host-whitelist = "kago.local";
+      rpc-host-whitelist = "kago.local,kago.lan";
       rpc-authentication-required = false;
       peer-port = 64622;
       ratio-limit = 2;
