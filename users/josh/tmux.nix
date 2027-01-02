@@ -54,7 +54,7 @@
       # Send rich keypress info
       set -s extended-keys on
       set -g extended-keys-format csi-u
-      set -as terminal-features ",xterm-256color:extkeys"
+      set -as terminal-features ",xterm-kitty:extkeys"
 
       # Smart pane switching with awareness of Vim splits.
       # See: https://github.com/christoomey/vim-tmux-navigator

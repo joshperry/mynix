@@ -212,7 +212,7 @@ in {
             # Send rich keypress info
             set -s extended-keys on
             set -g extended-keys-format csi-u
-            set -as terminal-features ",xterm-256color:extkeys"
+            set -as terminal-features ",tmux*:extkeys"
           '';
         };
         programs.gpg = {
