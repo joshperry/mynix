@@ -63,16 +63,19 @@ in {
         directories = [
           "projects"
           ".claude"
+          ".pi/agent/sessions"
         ];
         files = [
           ".claude.json"
+          ".pi/agent/auth.json"
+          ".pi/agent/models-store.json"
         ];
       };
 
       sudo.enable = true;
       portal = {
         enable = true;
-        command = "${pkgs.unstable.pi-coding-agent}/bin/pi --approve";
+        command = "pi --approve";
       };
 
       daemon = {
@@ -178,6 +181,13 @@ in {
 
       extraHomeConfig = {
         home.stateVersion = "25.11";
+
+        programs.pi-coding-agent = {
+          enable = true;
+          package = pkgs.unstable.pi-coding-agent;
+
+        };
+
         # Portal inner tmux — behavioral settings only, no status/keybindings
         # (status is disabled by the portal launcher, josh's outer tmux handles chrome)
         programs.tmux = {
