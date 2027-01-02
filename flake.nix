@@ -379,7 +379,8 @@
             echo "Built $system"
 
             # nvd goes along so the diff runs against what the host actually runs
-            nix copy --no-check-sigs --to "ssh-ng://$target" "$system" ${pkgs.nvd}
+            nix copy --no-check-sigs --substitute-on-destination ${pkgs.nvd} \
+              --to "ssh-ng://$target" "$system"
             ssh "$target" ${lib.getExe pkgs.nvd} diff /run/current-system "$system"
 
             if [[ -z "$yes" ]]; then

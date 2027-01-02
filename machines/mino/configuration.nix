@@ -144,7 +144,15 @@
 
   # Allow pushing pre-built closures from signi (deploysys; kernel bisect: build
   # the heavy kernels on signi, copy them here, boot via systemd-boot one-shot).
-  nix.settings.trusted-users = [ "root" "josh" "ada" ];
+  nix.settings = {
+    trusted-users = [ "root" "josh" "ada" ];
+    substituters = [
+      "http://signi.lan:5000"
+    ];
+    trusted-public-keys = [
+      "signi-cache-1:jNElURVyv2J4MECvV37vfGYtPn0sdIW3JbS3a7mfIhw="
+    ];
+  };
 
   system.autoUpgrade = {
     enable = false;

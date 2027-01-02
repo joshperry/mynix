@@ -34,6 +34,7 @@ in {
     secrets."ada/vultr-api-key" = { };
     secrets."ada/openrouter-api-key" = { };
     secrets."backup/luks-key" = { };
+    secrets."store-cache-key" = { };
   };
 
   # ── Nuketown: AI agent framework ──────────────────────────────
@@ -599,7 +600,9 @@ in {
     };
   };
   # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
+  networking.firewall.allowedTCPPorts = [
+    5000 # nix-serve binary cache (kago/mino substitute from signi.lan)
+  ];
   networking.firewall.allowedUDPPorts = [
     # For networkmanager internet connection sharing dhcp dns
     53 67
@@ -682,6 +685,18 @@ in {
   nix.settings = {
     max-jobs = 4;
     cores = 6;
+  };
+
+  # Binary cache for the other machines (served on the LAN, no WireGuard
+  # needed). Signing key is in sops; clients pin the matching public key.
+  services.nix-serve = {
+    enable = true;
+    port = 5000;
+    secretKeyFile = config.sops.secrets."store-cache-key".path;
+  };
+  systemd.services.nix-serve = {
+    after = [ "sops-install-secrets.service" ];
+    wants = [ "sops-install-secrets.service" ];
   };
 
   # Backstop for the agents (all of ada's processes: claude-code sessions,

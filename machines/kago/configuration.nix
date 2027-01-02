@@ -133,7 +133,15 @@
   # 2G RAM: systems are built on signi and copied over (deploysys), so the
   # deploying user must be able to import unsigned paths. Scoped sudo is
   # enough for ada to deploy.
-  nix.settings.trusted-users = [ "josh" "ada" ];
+  nix.settings = {
+    trusted-users = [ "josh" "ada" ];
+    substituters = [
+      "http://signi.lan:5000"
+    ];
+    trusted-public-keys = [
+      "signi-cache-1:jNElURVyv2J4MECvV37vfGYtPn0sdIW3JbS3a7mfIhw="
+    ];
+  };
   programs.wireshark.enable = true;
 
   security.sudo.extraRules = [{
