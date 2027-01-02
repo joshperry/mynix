@@ -61,6 +61,7 @@
     extraConfig = ''
       # Kitty's disambiguate mode leaves C0 keys with modifiers in legacy
       # form, which tmux cannot distinguish. Send them as CSI-u explicitly.
+      map escape send_text normal,application \x1b
       map shift+enter send_text normal,application \x1b[13;2u
       map alt+enter send_text normal,application \x1b[13;3u
       map shift+alt+enter send_text normal,application \x1b[13;4u
